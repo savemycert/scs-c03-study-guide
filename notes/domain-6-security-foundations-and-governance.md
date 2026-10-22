@@ -7,12 +7,12 @@ This domain covers the organization around the workloads: how accounts are struc
 - **The account is the strongest boundary.** Cross-account access is denied until both sides agree, so "limit the blast radius" or "isolate the security tooling" starts with a separate account.
 - **Reference OU layout:**
 
-| OU | Contains | Notes |
-|---|---|---|
-| Security | **Log-archive** account (org CloudTrail, Config history, flow logs) and **audit / security-tooling** account (delegated admin for security services) | No workloads in either |
-| Workloads | Prod and SDLC child OUs | Production-only guardrails attach at the OU |
-| Sandbox | Experiment accounts | Tightest SCPs: Region, service, and spend limits |
-| Suspended | Quarantined or retired accounts | Moving an account here applies a near-total deny |
+| OU        | Contains                                                                                                                                             | Notes                                            |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Security  | **Log-archive** account (org CloudTrail, Config history, flow logs) and **audit / security-tooling** account (delegated admin for security services) | No workloads in either                           |
+| Workloads | Prod and SDLC child OUs                                                                                                                              | Production-only guardrails attach at the OU      |
+| Sandbox   | Experiment accounts                                                                                                                                  | Tightest SCPs: Region, service, and spend limits |
+| Suspended | Quarantined or retired accounts                                                                                                                      | Moving an account here applies a near-total deny |
 
 - **Design OUs around policy needs, not the org chart.** Org CloudTrail logs go to log-archive, never the management account.
 - **Management account:**
@@ -31,12 +31,12 @@ This domain covers the organization around the workloads: how accounts are struc
   - The standard use is a perimeter that denies access unless `aws:PrincipalOrgID` matches, so a mistaken `Principal: "*"` grant still cannot expose data.
 - **Declarative policies** lock a service setting at the account level (for example, blocking public AMI or EBS snapshot sharing) so member admins cannot change it. **AI services opt-out policies** stop content being used to improve AWS AI services.
 
-| Requirement verb | Control |
-|---|---|
-| Prevent *your principals* from doing X | SCP |
-| Prevent *anyone* reaching your resources from outside | RCP |
-| Lock a service configuration org-wide | Declarative policy |
-| Detect, report, or remediate existing resources | AWS Config (Task 6.3) |
+| Requirement verb                                      | Control               |
+| ----------------------------------------------------- | --------------------- |
+| Prevent _your principals_ from doing X                | SCP                   |
+| Prevent _anyone_ reaching your resources from outside | RCP                   |
+| Lock a service configuration org-wide                 | Declarative policy    |
+| Detect, report, or remediate existing resources       | AWS Config (Task 6.3) |
 
 - **Trap:** a permissions boundary is a per-principal, per-account control. It is never the answer to an organization-wide requirement.
 - **Control Tower** runs Organizations, Identity Center, CloudTrail, and Config as a managed landing zone. It creates the Security OU with log-archive and audit accounts, and it can enroll existing accounts.
@@ -52,22 +52,22 @@ This domain covers the organization around the workloads: how accounts are struc
 
 - **Treat templates as security artifacts:**
   - They live in Git, are reviewed in pull requests, keep a history of every change, and can be rolled back.
-  - **Drift detection** marks resources `IN_SYNC`, `MODIFIED`, or `DELETED`. It shows *what* changed, and CloudTrail shows *who* changed it.
+  - **Drift detection** marks resources `IN_SYNC`, `MODIFIED`, or `DELETED`. It shows _what_ changed, and CloudTrail shows _who_ changed it.
   - Drift on a security stack (a wider trust policy, an extra ingress rule) may be an incident.
 - **Protecting deployed security resources:**
 
-| Mechanism | Scope | Protects against |
-|---|---|---|
-| Stack policy | Stack updates | A routine update replacing the trail, log bucket, or audit roles (deny `Update:*`; override temporarily) |
-| `DeletionPolicy: Retain` / `Snapshot` | One resource | Losing evidence when the stack is deleted |
-| `UpdateReplacePolicy` | One resource | Losing it when an update forces replacement |
-| Termination protection | Whole stack | Deleting the stack |
-| Service role | Deployment identity | Deployers holding resource permissions (they need only CloudFormation access plus `iam:PassRole`) |
+| Mechanism                             | Scope               | Protects against                                                                                         |
+| ------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| Stack policy                          | Stack updates       | A routine update replacing the trail, log bucket, or audit roles (deny `Update:*`; override temporarily) |
+| `DeletionPolicy: Retain` / `Snapshot` | One resource        | Losing evidence when the stack is deleted                                                                |
+| `UpdateReplacePolicy`                 | One resource        | Losing it when an update forces replacement                                                              |
+| Termination protection                | Whole stack         | Deleting the stack                                                                                       |
+| Service role                          | Deployment identity | Deployers holding resource permissions (they need only CloudFormation access plus `iam:PassRole`)        |
 
 - **StackSet permission models:**
   - **Self-managed:** you build an admin role and an `AWSCloudFormationStackSetExecutionRole` in every target account. It works outside an organization, but each missing role means a failed stack instance.
   - **Service-managed:** Organizations trusted access, OU targets, and **automatic deployment** to accounts that join later. It also supports a delegated administrator.
-  - Cue: "every current *and future* account" means service-managed StackSets with auto-deployment.
+  - Cue: "every current _and future_ account" means service-managed StackSets with auto-deployment.
 - **Checking templates before deployment:**
   - **cfn-lint** checks whether the template is valid CloudFormation.
   - **CloudFormation Guard** checks whether the template is allowed, with policy-as-code rules that fail the build (unencrypted bucket, port 22 open to the world, `"Action": "*"`).
@@ -81,13 +81,13 @@ This domain covers the organization around the workloads: how accounts are struc
   - RDS can keep its master password in Secrets Manager, so no human ever supplies it.
 - **Sharing and central enforcement:**
 
-| Mechanism | Standardizes | Who starts it | Trigger |
-|---|---|---|---|
-| StackSets (service-managed) | A stack in every target account | Central admin pushes it | "Same baseline in every current and future account" |
-| Service Catalog | Approved products | End user, self-service | "Launch approved stacks without the underlying permissions" |
-| Account Factory | The account itself | Central admin or requester | "Compliant new accounts" |
-| Firewall Manager | WAF, security groups, Shield Advanced, Network Firewall | Central policy, continuously enforced | "WAF rules enforced on all ALBs, new accounts included" |
-| AWS RAM | Live resources (subnets, Transit Gateways, Resolver rules) | Owning account | "Workload accounts use central network resources they cannot change" |
+| Mechanism                   | Standardizes                                               | Who starts it                         | Trigger                                                              |
+| --------------------------- | ---------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------- |
+| StackSets (service-managed) | A stack in every target account                            | Central admin pushes it               | "Same baseline in every current and future account"                  |
+| Service Catalog             | Approved products                                          | End user, self-service                | "Launch approved stacks without the underlying permissions"          |
+| Account Factory             | The account itself                                         | Central admin or requester            | "Compliant new accounts"                                             |
+| Firewall Manager            | WAF, security groups, Shield Advanced, Network Firewall    | Central policy, continuously enforced | "WAF rules enforced on all ALBs, new accounts included"              |
+| AWS RAM                     | Live resources (subnets, Transit Gateways, Resolver rules) | Owning account                        | "Workload accounts use central network resources they cannot change" |
 
 - **Service Catalog launch constraint:** the product launches under a launch role, so users need only Service Catalog permissions. Template constraints limit the parameter values users can choose. Account Factory is built on Service Catalog, and Terraform products are supported.
 - **Tags** drive cost allocation, ABAC, and audit scope. Tag policies standardize, report, and can block noncompliant tagging; bake required tags into templates and products; `required-tags` catches the rest.
@@ -119,13 +119,13 @@ This domain covers the organization around the workloads: how accounts are struc
   - CloudTrail records **events**: "who opened it?"
   - The Config timeline links each change to the CloudTrail events behind it.
 
-| Service | Question it answers |
-|---|---|
-| AWS Config | Is this resource compliant now, or on a past date, and can it be fixed automatically? |
+| Service                | Question it answers                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| AWS Config             | Is this resource compliant now, or on a past date, and can it be fixed automatically?     |
 | Security Hub standards | What share of FSBP, CIS, PCI DSS, or NIST 800-53 controls pass, per account and org-wide? |
-| Audit Manager | Where is the organized evidence, mapped to framework controls, for *our* auditor? |
-| AWS Artifact | Where are *AWS's own* SOC, PCI, and ISO reports and agreements? |
-| Well-Architected Tool | How does this workload compare with the Security Pillar best practices? |
+| Audit Manager          | Where is the organized evidence, mapped to framework controls, for _our_ auditor?         |
+| AWS Artifact           | Where are _AWS's own_ SOC, PCI, and ISO reports and agreements?                           |
+| Well-Architected Tool  | How does this workload compare with the Security Pillar best practices?                   |
 
 - **Security Hub:**
   - The security score is the percentage of enabled controls that pass.

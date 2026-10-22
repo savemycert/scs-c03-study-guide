@@ -18,13 +18,13 @@ This is the heaviest domain on SCS-C03. It splits cleanly in two: authentication
   - **Access key last used:** confirms a key is idle before you switch it off.
   - **Safe rotation order:** create key 2, deploy it, confirm key 1 is idle, deactivate key 1, watch, then delete. Deactivation can be undone; deletion cannot.
 
-| STS API | Caller brings | Use it for |
-|---|---|---|
-| `AssumeRole` | Existing AWS credentials | Cross-account access, privilege switching, vendors with an external ID |
-| `AssumeRoleWithSAML` | SAML 2.0 assertion | Direct workforce federation into IAM |
-| `AssumeRoleWithWebIdentity` | OIDC token | GitHub Actions and other CI, mobile apps, Kubernetes service accounts |
-| `GetSessionToken` | IAM user keys plus an MFA code | Getting an MFA-bearing session so MFA-gated calls work |
-| `GetFederationToken` | IAM user acting as a broker | Legacy custom identity brokers |
+| STS API                     | Caller brings                  | Use it for                                                             |
+| --------------------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| `AssumeRole`                | Existing AWS credentials       | Cross-account access, privilege switching, vendors with an external ID |
+| `AssumeRoleWithSAML`        | SAML 2.0 assertion             | Direct workforce federation into IAM                                   |
+| `AssumeRoleWithWebIdentity` | OIDC token                     | GitHub Actions and other CI, mobile apps, Kubernetes service accounts  |
+| `GetSessionToken`           | IAM user keys plus an MFA code | Getting an MFA-bearing session so MFA-gated calls work                 |
+| `GetFederationToken`        | IAM user acting as a broker    | Legacy custom identity brokers                                         |
 
 - **Session limits stated in the lesson:**
   - `AssumeRole` defaults to 1 hour and can go up to the role's maximum (at most 12 hours).
@@ -43,6 +43,7 @@ This is the heaviest domain on SCS-C03. It splits cleanly in two: authentication
 - **Presigned S3 URLs** act as the signer until they expire, and never last longer than the credentials that signed them.
 
 **Troubleshooting:**
+
 - **`AssumeRole` AccessDenied has two sides to check.** The caller's identity policy must allow `sts:AssumeRole` on the role ARN (with no SCP or boundary blocking it), and the trust policy must name the caller and have every condition met. The usual culprits are a missing or wrong external ID, or an MFA condition on a session that was created without MFA.
 - **SAML and OIDC failures:**
   - The assertion maps to no role ARN.
@@ -66,13 +67,13 @@ This is the heaviest domain on SCS-C03. It splits cleanly in two: authentication
   - Anything never allowed stays implicitly denied.
 - **Grants come only from identity-based and resource-based policies.** SCPs, RCPs, boundaries, and session policies are ceilings. An answer option claiming one of them "grants" access is wrong.
 
-| Policy type | Attached to | Grants? | Pick it when |
-|---|---|---|---|
-| Identity-based | User, group, role | Yes | Everyday permissions |
-| Resource-based | Bucket, key, queue, topic, secret, function, role trust | Yes, including cross-account | Access that travels with the resource |
-| Permissions boundary | User or role | No | Capping what delegated admins can create |
-| SCP / RCP | Root, OU, account | No | Org-wide ceiling on principals (SCP) or on resources (RCP) |
-| Session policy | Passed at assume time | No | Handing out a broad role in narrowed form |
+| Policy type          | Attached to                                             | Grants?                      | Pick it when                                               |
+| -------------------- | ------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------- |
+| Identity-based       | User, group, role                                       | Yes                          | Everyday permissions                                       |
+| Resource-based       | Bucket, key, queue, topic, secret, function, role trust | Yes, including cross-account | Access that travels with the resource                      |
+| Permissions boundary | User or role                                            | No                           | Capping what delegated admins can create                   |
+| SCP / RCP            | Root, OU, account                                       | No                           | Org-wide ceiling on principals (SCP) or on resources (RCP) |
+| Session policy       | Passed at assume time                                   | No                           | Handing out a broad role in narrowed form                  |
 
 - **Same account: an allow in either the identity policy or the resource policy is enough. Cross-account: both must allow.** "Works in one account, fails from another" almost always means the resource policy is missing its grant.
   - Granting another account's root principal delegates to that account's admins, who must still give their principals identity-policy allows.
@@ -86,14 +87,14 @@ This is the heaviest domain on SCS-C03. It splits cleanly in two: authentication
   - **`ForAllValues` is true when the key is missing or empty.** Add a `Null` check whenever it appears in an `Allow`. `ForAnyValue` needs at least one value to match.
 - **Security condition keys:**
 
-| Key | Stops |
-|---|---|
-| `aws:PrincipalOrgID` | Principals from outside your organization reaching a resource |
-| `aws:SourceArn` / `aws:SourceAccount` | Service-principal confused deputy (SNS, S3, EventBridge acting for someone else) |
-| `aws:SourceVpce` | Requests that did not arrive through your VPC endpoint |
-| `aws:SourceIp` | Unknown public IPs (it does not match traffic that arrives through a VPC endpoint) |
-| `aws:SecureTransport` | Plain HTTP |
-| `aws:CalledVia` | Direct use of a permission meant only through a service such as Athena |
+| Key                                   | Stops                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| `aws:PrincipalOrgID`                  | Principals from outside your organization reaching a resource                      |
+| `aws:SourceArn` / `aws:SourceAccount` | Service-principal confused deputy (SNS, S3, EventBridge acting for someone else)   |
+| `aws:SourceVpce`                      | Requests that did not arrive through your VPC endpoint                             |
+| `aws:SourceIp`                        | Unknown public IPs (it does not match traffic that arrives through a VPC endpoint) |
+| `aws:SecureTransport`                 | Plain HTTP                                                                         |
+| `aws:CalledVia`                       | Direct use of a permission meant only through a service such as Athena             |
 
 - **ABAC vs RBAC:**
   - With ABAC, one policy compares `aws:ResourceTag/<key>` with `${aws:PrincipalTag/<key>}`, and new projects need tags rather than policy edits. It only works if tagging APIs and session tags are tightly controlled, or users can retag their way into access.

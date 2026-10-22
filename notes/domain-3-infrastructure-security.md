@@ -18,14 +18,14 @@ Infrastructure Security covers controls at the network edge, on compute workload
   - Run new rules or groups in Count, review the matches, then switch to Block.
   - For a false positive, filter WAF logs for the BLOCK, read `terminatingRuleId`, and override that single rule to Count or add a higher-priority exception. Do not remove the whole managed group.
 
-| Capability | Shield Standard | Shield Advanced |
-|---|---|---|
-| Cost | Free, automatic | Paid, one-year commitment |
-| Coverage | Common L3/4 attacks on all resources | Enrolled CloudFront, Route 53, Global Accelerator, ALB, CLB, Elastic IPs |
-| L7 | None | Automatic application-layer mitigation (requires a WAF web ACL on the resource) |
-| Detection | Baseline | Health-based, using Route 53 health checks |
-| People | None | 24/7 Shield Response Team; proactive engagement needs health checks |
-| Bill | None | Credits for attack-driven scaling charges |
+| Capability | Shield Standard                      | Shield Advanced                                                                 |
+| ---------- | ------------------------------------ | ------------------------------------------------------------------------------- |
+| Cost       | Free, automatic                      | Paid, one-year commitment                                                       |
+| Coverage   | Common L3/4 attacks on all resources | Enrolled CloudFront, Route 53, Global Accelerator, ALB, CLB, Elastic IPs        |
+| L7         | None                                 | Automatic application-layer mitigation (requires a WAF web ACL on the resource) |
+| Detection  | Baseline                             | Health-based, using Route 53 health checks                                      |
+| People     | None                                 | 24/7 Shield Response Team; proactive engagement needs health checks             |
+| Bill       | None                                 | Credits for attack-driven scaling charges                                       |
 
 - **CloudFront as a control:**
   - S3 origins: use OAC. The bucket policy allows only the CloudFront service principal, with `AWS:SourceArn` naming your distribution.
@@ -64,12 +64,12 @@ Infrastructure Security covers controls at the network edge, on compute workload
   - Repository policies grant cross-account pull only, with push limited to CI/CD.
   - KMS encryption, and lifecycle rules that expire stale images.
 
-| | ECS task execution role | ECS task role |
-|---|---|---|
-| Used by | ECS agent / Fargate | Your application code |
-| When | Task startup | Runtime API calls |
-| Typical grants | ECR pull, CloudWatch Logs writes, secrets named in the task definition | Whatever the app needs (S3, DynamoDB, SQS) |
-| Wrong role symptom | Task never starts (`ResourceInitializationError`) | AccessDenied from the running app |
+|                    | ECS task execution role                                                | ECS task role                              |
+| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------ |
+| Used by            | ECS agent / Fargate                                                    | Your application code                      |
+| When               | Task startup                                                           | Runtime API calls                          |
+| Typical grants     | ECR pull, CloudWatch Logs writes, secrets named in the task definition | Whatever the app needs (S3, DynamoDB, SQS) |
+| Wrong role symptom | Task never starts (`ResourceInitializationError`)                      | AccessDenied from the running app          |
 
 - **Fargate** isolates each task on its own kernel. Also set `readonlyRootFilesystem` and run as a non-root user.
 - **EKS:**
@@ -89,12 +89,12 @@ Infrastructure Security covers controls at the network edge, on compute workload
 
 ## 3.3 Design and troubleshoot network security controls
 
-| Control | Scope | Unique strength | Pick it for |
-|---|---|---|---|
-| Security group | ENI | Stateful; references other SGs as sources | Tight flows between tiers |
-| Network ACL | Subnet | Stateless, numbered, explicit deny | Blocking a CIDR, subnet guardrails, cutting live sessions |
-| Network Firewall | Routed traffic, L3–L7 | Suricata rules, SNI/Host domain lists, IPS | Egress allow lists, central inspection |
-| DNS Firewall | VPC resolver queries | Blocks a domain before any connection | Cheap domain walled garden, DNS exfiltration |
+| Control          | Scope                 | Unique strength                            | Pick it for                                               |
+| ---------------- | --------------------- | ------------------------------------------ | --------------------------------------------------------- |
+| Security group   | ENI                   | Stateful; references other SGs as sources  | Tight flows between tiers                                 |
+| Network ACL      | Subnet                | Stateless, numbered, explicit deny         | Blocking a CIDR, subnet guardrails, cutting live sessions |
+| Network Firewall | Routed traffic, L3–L7 | Suricata rules, SNI/Host domain lists, IPS | Egress allow lists, central inspection                    |
+| DNS Firewall     | VPC resolver queries  | Blocks a domain before any connection      | Cheap domain walled garden, DNS exfiltration              |
 
 - **SG references** survive Auto Scaling and IP changes. NACLs must allow ephemeral ports for return traffic.
 - **Tiers:** public (IGW route; load balancers and NAT only), private (default route to NAT), isolated (no IGW or NAT route; reaches AWS services through endpoints). Give each tier its own route table.

@@ -8,15 +8,15 @@ Detection covers turning on the right detective services across an organization,
 - **Availability is a security signal.** Failing Route 53 health checks, a target group with zero healthy targets, or a spike in 5XX errors can be the first sign of a DoS or cryptomining. An alarm on missing data catches an agent that quietly stopped reporting.
 - A good design names an owner for every alert. "Collects more data" loses to "the alert reaches someone who acts".
 
-| Need in the stem | Service |
-|---|---|
-| Malicious or unauthorized activity (credential theft, C2, cryptomining) | Amazon GuardDuty |
-| PII or credentials sitting in S3 | Amazon Macie |
-| CVEs or unintended network exposure on EC2, ECR images, Lambda | Amazon Inspector |
-| Misconfiguration and compliance against rules, change history | AWS Config |
-| One view of all findings across accounts and Regions | AWS Security Hub |
-| Normalize and retain raw security data, feed a SIEM | Amazon Security Lake |
-| Root cause and entity history behind a finding | Amazon Detective |
+| Need in the stem                                                        | Service              |
+| ----------------------------------------------------------------------- | -------------------- |
+| Malicious or unauthorized activity (credential theft, C2, cryptomining) | Amazon GuardDuty     |
+| PII or credentials sitting in S3                                        | Amazon Macie         |
+| CVEs or unintended network exposure on EC2, ECR images, Lambda          | Amazon Inspector     |
+| Misconfiguration and compliance against rules, change history           | AWS Config           |
+| One view of all findings across accounts and Regions                    | AWS Security Hub     |
+| Normalize and retain raw security data, feed a SIEM                     | Amazon Security Lake |
+| Root cause and entity history behind a finding                          | Amazon Detective     |
 
 - **Threat vs vulnerability:** GuardDuty reports someone acting badly; Inspector reports a weakness nobody has used yet. Macie is the only one that reads your data.
 - **Delegated administrator pattern:** the management account nominates a security tooling member account to run GuardDuty, Security Hub, Macie, Inspector, and Config for the whole organization. Running daily security operations from the management account is the distractor.
@@ -36,26 +36,26 @@ Detection covers turning on the right detective services across an organization,
   - **Anomaly detection** learns a band from history and fits metrics that have no clean fixed threshold. Treat a breach of the band as a reason to investigate, not a verdict.
 - **Recurring assessment, by layer:**
 
-| Layer | Mechanism |
-|---|---|
-| Resource configuration | AWS Config conformance packs (rules plus remediation, deployable org-wide) |
-| Account posture against a named benchmark | Security Hub standards (needs Config recording on) |
-| State inside the instance | Systems Manager State Manager associations |
+| Layer                                     | Mechanism                                                                  |
+| ----------------------------------------- | -------------------------------------------------------------------------- |
+| Resource configuration                    | AWS Config conformance packs (rules plus remediation, deployable org-wide) |
+| Account posture against a named benchmark | Security Hub standards (needs Config recording on)                         |
+| State inside the instance                 | Systems Manager State Manager associations                                 |
 
 📖 Full lesson: [Designing Security Monitoring and Alerting Across an AWS Organization](https://www.savemycert.com/revision/aws-security-specialty/aws-security-monitoring-alerting/?utm_source=github&utm_medium=readme&utm_campaign=scs-c03-study-guide)
 
 ## 1.2 Design and implement logging solutions
 
-| Question in the stem | Log source |
-|---|---|
-| Who deleted the bucket / changed the policy | CloudTrail management events (on by default) |
-| Which object was read, which function invoked | CloudTrail data events (off by default, scope with selectors) |
-| Was the connection accepted or rejected | VPC Flow Logs (metadata only, no payloads) |
-| Traffic between VPCs or to on-premises through a hub | Transit gateway flow logs |
-| Which domain did the instance look up | Route 53 Resolver query logs |
-| Which WAF rule matched and what action ran | AWS WAF logs (destination name must start with `aws-waf-logs-`) |
-| Who did what to the Kubernetes API | EKS control plane audit log (CloudWatch Logs) |
-| Per-request client IP and TLS version at the load balancer | ELB access logs (S3 only) |
+| Question in the stem                                       | Log source                                                      |
+| ---------------------------------------------------------- | --------------------------------------------------------------- |
+| Who deleted the bucket / changed the policy                | CloudTrail management events (on by default)                    |
+| Which object was read, which function invoked              | CloudTrail data events (off by default, scope with selectors)   |
+| Was the connection accepted or rejected                    | VPC Flow Logs (metadata only, no payloads)                      |
+| Traffic between VPCs or to on-premises through a hub       | Transit gateway flow logs                                       |
+| Which domain did the instance look up                      | Route 53 Resolver query logs                                    |
+| Which WAF rule matched and what action ran                 | AWS WAF logs (destination name must start with `aws-waf-logs-`) |
+| Who did what to the Kubernetes API                         | EKS control plane audit log (CloudWatch Logs)                   |
+| Per-request client IP and TLS version at the load balancer | ELB access logs (S3 only)                                       |
 
 - **Data events cost more.** Turning them on for every bucket is usually the wrong option; target the sensitive buckets or functions with advanced event selectors.
 - **Multi-Region trails** catch activity in Regions you never use, which is where attackers like to hide.
@@ -80,16 +80,16 @@ Detection covers turning on the right detective services across an organization,
 - **Triage order:** source (was the event generated?) then delivery (does the producer still have write permission?) then destination (bucket, log group, or key policy) then consumer (rule, alarm, subscriber). Later stages fail without any error, so do not skip ahead.
 - The right answer is almost always the one permission or setting that changed, not "rebuild the trail, detector, or rule".
 
-| Symptom | Look first at |
-|---|---|
-| CloudTrail objects stopped arriving | `LatestDeliveryError` in trail status, then the bucket policy and KMS key policy |
-| No S3 object or Lambda invoke records | Data event selectors |
-| Flow log empty | Delivery role or bucket policy; NODATA vs SKIPDATA |
-| GuardDuty quiet in one Region | Detector enabled there? Suppression rules, trusted IP lists |
-| Findings missing from home Region | Linked Regions in Security Hub cross-Region aggregation |
-| EventBridge rule never fires | Rule Region vs finding Region; pattern vs real event JSON |
-| Alarm never paged | Filter pattern and casing, statistic, SNS subscription, topic key |
-| Compliance data frozen | Config recorder and delivery channel status |
+| Symptom                               | Look first at                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| CloudTrail objects stopped arriving   | `LatestDeliveryError` in trail status, then the bucket policy and KMS key policy |
+| No S3 object or Lambda invoke records | Data event selectors                                                             |
+| Flow log empty                        | Delivery role or bucket policy; NODATA vs SKIPDATA                               |
+| GuardDuty quiet in one Region         | Detector enabled there? Suppression rules, trusted IP lists                      |
+| Findings missing from home Region     | Linked Regions in Security Hub cross-Region aggregation                          |
+| EventBridge rule never fires          | Rule Region vs finding Region; pattern vs real event JSON                        |
+| Alarm never paged                     | Filter pattern and casing, statistic, SNS subscription, topic key                |
+| Compliance data frozen                | Config recorder and delivery channel status                                      |
 
 - **CloudTrail:** a trail can report "logging" and still deliver nothing. Common causes: an `aws:SourceArn` condition naming the wrong trail, a tightened key policy, or a renamed bucket. If logging is off, look for a `StopLogging` call. Event history and CloudTrail Lake are unaffected by S3 delivery failures, so use them to check the gap.
 - **Flow logs:**

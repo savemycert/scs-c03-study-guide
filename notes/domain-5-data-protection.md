@@ -16,22 +16,22 @@ This domain covers encryption on the wire, encryption and immutability at rest, 
   - For certificates trusted only by your own endpoints (internal services, mTLS clients). The root CA signs only subordinates, which do the issuing, so a compromised issuer is replaceable.
 - **Refuse plaintext on the server side:**
 
-| Service | Enforcement |
-|---|---|
-| S3 | Bucket policy `Deny` when `aws:SecureTransport` is false; `s3:TlsVersion` to require a minimum version |
-| ALB / NLB | Listener security policy sets the minimum TLS version and ciphers; port 80 redirects to HTTPS |
-| CloudFront | Viewer protocol policy (client leg), origin protocol policy (origin leg), and a security policy for the minimum viewer TLS version |
-| RDS | `rds.force_ssl` (PostgreSQL, SQL Server); `require_secure_transport` (MySQL, MariaDB) |
-| Redshift / ElastiCache | `require_ssl`; in-transit encryption flag on the replication group |
+| Service                | Enforcement                                                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| S3                     | Bucket policy `Deny` when `aws:SecureTransport` is false; `s3:TlsVersion` to require a minimum version                             |
+| ALB / NLB              | Listener security policy sets the minimum TLS version and ciphers; port 80 redirects to HTTPS                                      |
+| CloudFront             | Viewer protocol policy (client leg), origin protocol policy (origin leg), and a security policy for the minimum viewer TLS version |
+| RDS                    | `rds.force_ssl` (PostgreSQL, SQL Server); `require_secure_transport` (MySQL, MariaDB)                                              |
+| Redshift / ElastiCache | `require_ssl`; in-transit encryption flag on the replication group                                                                 |
 
 - **Where TLS ends:**
 
-| Pattern | Decrypted at | End to end? |
-|---|---|---|
-| ALB + HTTPS target group | ALB, then re-encrypted | No (hop by hop) |
-| NLB **TCP** listener | Target only | Yes |
-| NLB **TLS** listener | NLB | No |
-| CloudFront + HTTPS-only origin | Edge, then re-encrypted | No |
+| Pattern                        | Decrypted at            | End to end?     |
+| ------------------------------ | ----------------------- | --------------- |
+| ALB + HTTPS target group       | ALB, then re-encrypted  | No (hop by hop) |
+| NLB **TCP** listener           | Target only             | Yes             |
+| NLB **TLS** listener           | NLB                     | No              |
+| CloudFront + HTTPS-only origin | Edge, then re-encrypted | No              |
 
 - **Certificate validation on the second hop:**
   - The ALB **does not validate target certificates**, so self-signed certificates on instances work. They encrypt the hop but do not authenticate it.
@@ -58,13 +58,13 @@ This domain covers encryption on the wire, encryption and immutability at rest, 
 
 ## 5.2 Design and implement controls for data at rest
 
-| | AWS owned | AWS managed (`aws/<service>`) | Customer managed |
-|---|---|---|---|
-| Visible in your account | No | Yes, read-only | Yes |
-| Edit key policy | No | No | Yes |
-| Cross-account use | No | **No** | Yes |
-| Rotation | AWS decides | Yearly, fixed | Optional, you control it |
-| Logged in your CloudTrail | No | Yes | Yes |
+|                           | AWS owned   | AWS managed (`aws/<service>`) | Customer managed         |
+| ------------------------- | ----------- | ----------------------------- | ------------------------ |
+| Visible in your account   | No          | Yes, read-only                | Yes                      |
+| Edit key policy           | No          | No                            | Yes                      |
+| Cross-account use         | No          | **No**                        | Yes                      |
+| Rotation                  | AWS decides | Yearly, fixed                 | Optional, you control it |
+| Logged in your CloudTrail | No          | Yes                           | Yes                      |
 
 - **Choose a customer managed key** whenever the stem mentions cross-account sharing, key-level audit, or revoking a service's access to data.
 - **The key policy is the root of trust.**
@@ -138,12 +138,12 @@ This domain covers encryption on the wire, encryption and immutability at rest, 
   - Encryption is reversible by anyone with key access; masking redacts values when shown or logged; tokenization keeps the real value in a separate vault.
   - Named services: **CloudWatch Logs data protection policies** (unmasking needs `logs:Unmask`) and **SNS message data protection** (audit, de-identify, or deny).
 
-| Custody level | Material lives | Trade-off |
-|---|---|---|
-| KMS, AWS-generated | KMS FIPS-validated HSMs | Automatic rotation and multi-Region keys; you trust AWS custody |
-| Imported (BYOK) | KMS HSMs, and you keep the original | Provenance, an expiry you set, `DeleteImportedKeyMaterial`; no automatic rotation, and a lost copy cannot be recovered |
-| Custom key store | Your CloudHSM cluster | Single tenancy; you run availability and backups |
-| External key store (XKS) | Your HSM outside AWS, reached through a proxy | Material never enters AWS; every KMS call depends on your proxy |
+| Custody level            | Material lives                                | Trade-off                                                                                                              |
+| ------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| KMS, AWS-generated       | KMS FIPS-validated HSMs                       | Automatic rotation and multi-Region keys; you trust AWS custody                                                        |
+| Imported (BYOK)          | KMS HSMs, and you keep the original           | Provenance, an expiry you set, `DeleteImportedKeyMaterial`; no automatic rotation, and a lost copy cannot be recovered |
+| Custom key store         | Your CloudHSM cluster                         | Single tenancy; you run availability and backups                                                                       |
+| External key store (XKS) | Your HSM outside AWS, reached through a proxy | Material never enters AWS; every KMS call depends on your proxy                                                        |
 
 - **Custody cues:** "Must never reside in AWS" points to XKS. "Sole-tenant HSM" points to a custom key store. "Auditable encryption" alone points to standard KMS.
 - **Troubleshooting:**

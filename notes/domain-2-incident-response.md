@@ -10,12 +10,12 @@ Incident Response covers building and rehearsing the response plan before anythi
   - Elasticity lets you isolate and snapshot instead of powering off, so evidence and recovery stop competing.
   - Credential compromise is at least as likely as host compromise.
 
-| Phase | What to have ready |
-|---|---|
-| Preparation | IR roles in every account, break-glass path, forensics account, runbooks, security contacts, tags, Shield Advanced protections |
-| Detection and analysis | GuardDuty, Security Hub, CloudTrail (org trail), Detective, Athena |
-| Containment, eradication, recovery | Isolation security groups, key deactivation, session revocation, clean AMIs, backups, Application Recovery Controller |
-| Post-incident | Root cause, lessons learned, control and playbook updates |
+| Phase                              | What to have ready                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Preparation                        | IR roles in every account, break-glass path, forensics account, runbooks, security contacts, tags, Shield Advanced protections |
+| Detection and analysis             | GuardDuty, Security Hub, CloudTrail (org trail), Detective, Athena                                                             |
+| Containment, eradication, recovery | Isolation security groups, key deactivation, session revocation, clean AMIs, backups, Application Recovery Controller          |
+| Post-incident                      | Root cause, lessons learned, control and playbook updates                                                                      |
 
 - **Access before the incident:** a scoped IR role in each account, assumed cross-account from the security or forensics account. It needs broad read access plus containment actions such as editing security groups, deactivating keys, taking snapshots, and tagging. Granting access mid-incident is slow and may be impossible if IAM itself is compromised.
 - **Break-glass:** MFA-protected elevated access with credentials stored out of band, and an alert on every use. It exists for when federation is down or untrusted.
@@ -23,9 +23,9 @@ Incident Response covers building and rehearsing the response plan before anythi
 - **Tags are IR infrastructure:** owner, environment, and data classification tell a responder who to call and how big the blast radius is.
 - **Credential decisions:**
 
-| Credential | Contain with | Why not the alternative |
-|---|---|---|
-| IAM user access key | **Deactivate** first | Deleting is irreversible and loses the key ID you pivot on; delete during eradication |
+| Credential                    | Contain with                                                   | Why not the alternative                                                                      |
+| ----------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| IAM user access key           | **Deactivate** first                                           | Deleting is irreversible and loses the key ID you pivot on; delete during eradication        |
 | Role or other STS credentials | Inline deny on `*` with `DateLessThan` on `aws:TokenIssueTime` | STS credentials cannot be recalled; deleting the role breaks workloads and destroys evidence |
 
 - The IAM console's **Revoke active sessions** button attaches exactly that deny (the `AWSRevokeOlderSessions` policy). Legitimate callers recover by fetching new credentials.
@@ -58,11 +58,11 @@ Incident Response covers building and rehearsing the response plan before anythi
   - Recovery restores from known-good sources.
   - Never eradicate before capture, and never recover from unverified artifacts.
 
-| Scenario | Contain | Preserve first | Eradicate / recover |
-|---|---|---|---|
-| Compromised EC2 | Isolation SG, detach from ASG and target groups, termination protection | EBS snapshots, memory, metadata, logs | Terminate after capture; rebuild from a clean, patched AMI |
-| Leaked credentials | Deactivate keys; `aws:TokenIssueTime` deny for sessions | CloudTrail history for the credential | Rotate, remove persistence, delete keys |
-| Public S3 bucket | Block Public Access; correct the bucket policy and ACLs | Server access logs, CloudTrail data events | Rotate exposed secrets, tighten preventive controls |
+| Scenario           | Contain                                                                 | Preserve first                             | Eradicate / recover                                        |
+| ------------------ | ----------------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| Compromised EC2    | Isolation SG, detach from ASG and target groups, termination protection | EBS snapshots, memory, metadata, logs      | Terminate after capture; rebuild from a clean, patched AMI |
+| Leaked credentials | Deactivate keys; `aws:TokenIssueTime` deny for sessions                 | CloudTrail history for the credential      | Rotate, remove persistence, delete keys                    |
+| Public S3 bucket   | Block Public Access; correct the bucket policy and ACLs                 | Server access logs, CloudTrail data events | Rotate exposed secrets, tighten preventive controls        |
 
 - **EC2 isolation traps:**
   - An isolation security group with no inbound or outbound rules is the standard per-instance move.

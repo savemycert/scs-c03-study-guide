@@ -8,35 +8,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Detection*
 
-**A company runs 50 AWS accounts under AWS Organizations with workloads deployed in three Regions. The security team, which operates from a dedicated security tooling account, needs a single view of all security findings from every account and every Region, with the ability to manage finding workflow states centrally. Which design meets these requirements?** Choose one.
+**A security tooling account is the AWS Security Hub CSPM delegated administrator for 120 accounts in four Regions. Production OUs must run the AWS Foundational Security Best Practices and CIS standards; the sandbox OU must run only the foundational standard with several controls turned off. An account that moves between OUs must pick up its new settings with no per-account work. What should the team do?** Choose one.
 
-- **a.** Designate the security tooling account as the AWS Security Hub delegated administrator, enable Security Hub across all member accounts, and configure cross-Region aggregation into one home Region.
-- **b.** Enable Amazon Security Lake with the security tooling account as delegated administrator and have analysts triage findings from the OCSF tables in Amazon Athena.
-- **c.** Enable AWS Security Hub in the Organizations management account and configure each member account to forward findings to it with per-account EventBridge rules.
-- **d.** Enable Amazon GuardDuty in every account and Region, and have analysts review each account's GuardDuty console during shift handovers.
+- **a.** Switch to central configuration and, from the home Region, associate a separate configuration policy with each OU.
+- **b.** Keep local configuration and deploy the standards to each OU with a CloudFormation StackSet from the tooling account.
+- **c.** Keep local configuration and, in each Region, turn on auto-enable of the default standards for new member accounts.
+- **d.** Switch to central configuration and, from the management account, associate a separate configuration policy with each OU.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: a**
 
-- **a** ✅ Delegated administration gives the security tooling account organization-wide visibility and management of findings, and cross-Region aggregation continuously replicates findings from linked Regions into a single home Region — one pane of glass across all 50 accounts and 3 Regions.
-- **b** ❌ Security Lake stores and normalizes security data for analytics and retention; it does not provide a finding triage console or manage workflow states — that is Security Hub's role.
-- **c** ❌ Running security operations in the management account violates best practice, and hand-built per-account EventBridge forwarding recreates what delegated administration with cross-Region aggregation already provides natively.
-- **d** ❌ GuardDuty is a finding producer, not an aggregator, and reviewing 150 account-Region consoles by hand is exactly the manual sprawl centralized aggregation is designed to eliminate.
+- **a** ✅ Central configuration lets the delegated administrator create configuration policies in the home Region and associate them with OUs; an account inherits the policy of the OU it sits in, so a move between OUs changes its settings with no per-account work, across the home and linked Regions.
+- **b** ❌ StackSets push per-account resources that each account still owns and can change; the accounts stay self-managed, so drift is possible and the setup is far heavier than policy inheritance.
+- **c** ❌ Local configuration auto-enable only applies the default standards to new accounts in the current Region; it cannot vary standards or controls by OU and does nothing for existing accounts that move.
+- **d** ❌ Configuration policies are created and associated only by the Security Hub CSPM delegated administrator in its home Region, not by the Organizations management account.
 
-**The concept.** AWS Security Hub delivers organization-wide finding visibility through two mechanisms: delegated administration (a member account manages findings for every account) and cross-Region aggregation (findings from linked Regions replicate continuously into one home Region).
+**The concept.** In Security Hub CSPM, central configuration lets the delegated administrator define configuration policies (service on/off, standards, controls, control parameters) in the home Region and associate them with the root, OUs or accounts; policies take effect in the home Region and all linked Regions, and accounts inherit the policy of their closest parent.
 
-**Why this is correct.** Designating the security tooling account as the Security Hub delegated administrator and enabling cross-Region aggregation is the native pattern for a single view of findings across many accounts and Regions, including bidirectional workflow-state updates. GuardDuty alone produces findings but aggregates nothing across the estate. Security Lake normalizes and stores data for analytics but has no triage or workflow capability. Administering Security Hub from the management account keeps daily security operations in the most privileged account and adds fragile hand-built forwarding that the service already provides.
+**Why this is correct.** Different settings per OU, applied automatically when accounts move, is exactly what configuration policy inheritance provides. Local configuration can only auto-enable the default standards for new accounts in one Region, so it can neither tailor the sandbox OU nor follow OU moves. The management account cannot author configuration policies; only the delegated administrator can, from the home Region. StackSets can deploy standards, but the accounts remain self-managed and each holds its own copy of the settings. Central configuration also requires cross-Region aggregation with the home Region set first, which is why the policies are authored there.
 
 **How to reason it out**
 
-1. From the Organizations management account, designate the security tooling account as the Security Hub delegated administrator.
-2. Use central configuration from the delegated administrator to enable Security Hub across all member accounts.
-3. Choose one aggregation (home) Region and link the other two Regions so findings replicate into it.
-4. Triage and manage finding workflow states from the delegated administrator in the home Region.
+1. Note the requirement: different standards and controls per OU, following accounts that move.
+2. Recall that only configuration policies, created by the delegated administrator in the home Region, are associated with OUs and inherited.
+3. Rule out local configuration: it affects only new accounts in the current Region with the default standards.
+4. Rule out the management account as the author: central configuration APIs belong to the delegated administrator.
 
-> **Exam tip:** A single view of findings across accounts and Regions is Security Hub with a delegated administrator plus cross-Region aggregation — never manual console reviews or the management account.
+> **Exam tip:** Per-OU Security Hub CSPM settings that follow account moves = central configuration policies, authored by the delegated administrator in the home Region.
 
 </details>
 
@@ -48,35 +48,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Detection*
 
-**A security team has configured AWS Security Hub with cross-Region aggregation: us-east-1 is the home Region, with eu-west-1 and ap-southeast-2 linked. They now need Amazon EventBridge rules that page the on-call engineer for critical findings and open tickets for the rest, covering findings that originate in any of the three Regions. Where must the EventBridge rules be created to achieve this with the LEAST duplication?** Choose one.
+**A security tooling account is the AWS Security Hub CSPM delegated administrator for 40 member accounts. Cross-Region aggregation is on, with us-east-1 as the home Region and eu-west-1 and ap-southeast-2 linked. The team needs EventBridge rules that page on-call for critical findings and ticket the rest, for findings raised in any account and any of the three Regions, with the fewest rule copies. Where should the rules be created?** Choose one.
 
-- **a.** In the Organizations management account's default Region, because organization-wide events are always routed to the management account.
-- **b.** Only in eu-west-1 and ap-southeast-2, because the home Region deduplicates events and suppresses local rule matches.
-- **c.** Only in us-east-1, because findings replicated from linked Regions raise EventBridge events in the aggregation Region.
-- **d.** In all three Regions, because EventBridge events are only emitted in the Region where a finding was originally generated.
+- **a.** In each of the 40 member accounts, in us-east-1 only.
+- **b.** In the delegated administrator account, in all three Regions.
+- **c.** In the delegated administrator account, in us-east-1 only.
+- **d.** In each of the 40 member accounts, in all three Regions.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: c**
 
-- **a** ❌ Security Hub events are raised in the accounts and Regions where Security Hub processes findings; nothing routes them automatically to the management account, and security automation should not live there anyway.
-- **b** ❌ The home Region is precisely where the consolidated event stream exists; it does not suppress rule matches, and building rules only in linked Regions would miss findings generated in us-east-1 itself.
-- **c** ✅ Cross-Region aggregation continuously replicates findings into the home Region, and the replicated findings raise EventBridge events there — so one set of rules in us-east-1 covers findings from all three Regions.
-- **d** ❌ This ignores the defining benefit of aggregation: replicated findings raise events in the home Region, so per-Region rule duplication is unnecessary.
+- **a** ❌ Member accounts only see events for their own findings; this needs 40 copies, and the linked-Region findings of a member are aggregated to the administrator, not to the member.
+- **b** ❌ This works, but the rules in eu-west-1 and ap-southeast-2 duplicate what the home Region already receives through aggregation, so it is not the fewest copies.
+- **c** ✅ The administrator account receives finding events for its member accounts, and the home Region receives events for findings replicated from the linked Regions, so one set of rules in one account and one Region covers everything.
+- **d** ❌ This covers every finding, but with 120 copies of the rules it is the opposite of the fewest rule copies.
 
-**The concept.** Security Hub cross-Region aggregation replicates findings — including updates — from linked Regions into the home Region, and those replicated findings raise EventBridge events in the home Region.
+**The concept.** Security Hub CSPM sends every new or updated finding to EventBridge as a "Security Hub Findings - Imported" event. An administrator account's event feed includes its member accounts' findings, and the home (aggregation) Region's feed includes findings from the linked Regions.
 
-**Why this is correct.** Because replicated findings raise events in the aggregation Region, alerting rules, ticketing integrations, and dashboards need to exist only in us-east-1; a single High/Critical paging rule and a catch-all ticketing rule there cover the whole estate. Duplicating rules in every Region wastes effort and drifts over time. Routing through the management account misstates how Security Hub emits events and violates the delegated-administration pattern. Building rules only in the linked Regions would miss home-Region findings and forfeits the consolidation aggregation provides.
+**Why this is correct.** Two facts combine here. First, the administrator account sees finding events for all member accounts, so rules do not need to exist in each member. Second, with cross-Region aggregation the home Region's event feed carries findings from the linked Regions in near real time, so rules do not need to exist in each Region. One set of rules in the administrator account in us-east-1 therefore covers every account and Region. Creating rules in the other Regions too still works but duplicates coverage; rules in member accounts multiply the copies.
 
 **How to reason it out**
 
-1. Confirm cross-Region aggregation is enabled with us-east-1 as the home Region and the other Regions linked.
-2. In us-east-1, create an EventBridge rule matching Security Hub findings with High and Critical severity, targeting the paging SNS topic.
-3. Create a second rule in us-east-1 matching remaining findings, targeting the ticketing queue.
-4. Verify a test finding generated in a linked Region triggers the rules in us-east-1.
+1. Ask which account sees events for every member: the Security Hub CSPM administrator account.
+2. Ask which Region sees events for every Region: the home Region, once aggregation links the others.
+3. Combine the two: one rule set, administrator account, home Region.
+4. Reject the options that still work but multiply rule copies by Region or by account.
 
-> **Exam tip:** With cross-Region aggregation, build EventBridge alerting once in the home Region — replicated findings raise their events there.
+> **Exam tip:** Security Hub CSPM alerting rules go in the administrator account in the home Region; aggregation already brings every account and linked Region there.
 
 </details>
 
@@ -88,35 +88,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Detection*
 
-**A company with 40 AWS accounts under AWS Organizations must capture control-plane API activity from every existing account and every account created in the future, delivered to one central S3 bucket, with no per-account configuration and no ability for individual account administrators to opt out. Which CloudTrail design meets all of these requirements?** Choose one.
+**A company with 40 AWS accounts in AWS Organizations must record control-plane API activity from every current account and every account created later, delivered as native CloudTrail JSON log files to one S3 bucket in its log archive account. Account administrators must not be able to stop logging for their own accounts, and no per-account setup is allowed. Which design meets these requirements?** Choose one.
 
-- **a.** Create a multi-Region trail in each of the 40 accounts with CloudFormation StackSets, all delivering to the central bucket.
-- **b.** Create a multi-Region organization trail from the management account (or a CloudTrail delegated administrator), delivering to a bucket in the dedicated log archive account.
-- **c.** Rely on the 90-day CloudTrail event history available in every account and query it centrally when investigations require it.
-- **d.** Enable Amazon Security Lake with CloudTrail as a source, which replaces the need for any trail configuration.
+- **a.** Create a CloudTrail Lake organization event data store in the management account that retains the management events.
+- **b.** Create a multi-Region organization trail in the management account, delivering to the S3 bucket in the log archive account.
+- **c.** Enable Amazon Security Lake for the organization with CloudTrail management events as a source, stored in the log archive account.
+- **d.** Deploy a multi-Region trail to each account with an auto-deploying StackSet, delivering to the log archive bucket.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: b**
 
-- **a** ❌ Per-account trails require redeployment for new accounts, drift over time, and remain stoppable by each account's own administrators — failing both the future-account and opt-out requirements.
-- **b** ✅ An organization trail is created once, automatically covers every existing and future member account, delivers centrally, and cannot be modified, stopped, or deleted by member account administrators.
-- **c** ❌ Event history is per-account, limited to 90 days of management events, and never delivered to S3 — it satisfies none of the centralization, retention, or tamper-resistance requirements.
-- **d** ❌ Security Lake collects and normalizes CloudTrail data for analytics, but the requirement is a central raw CloudTrail archive under the organization's control; Security Lake is a complement, not the trail construct itself.
+- **a** ❌ An organization event data store covers every account, but events live in the Lake store for SQL queries; it does not deliver JSON log files to an S3 bucket.
+- **b** ✅ An organization trail applies to every existing and future member account, delivers CloudTrail JSON files to one bucket, and member accounts can see it but cannot stop, modify or delete it.
+- **c** ❌ Security Lake collects CloudTrail events org-wide, but it stores them normalized to OCSF in Parquet, not as native CloudTrail JSON log files.
+- **d** ❌ Auto-deployment covers new accounts, but each trail is an ordinary trail inside the member account, so that account's administrators can call StopLogging or delete it.
 
-**The concept.** An organization trail — created from the Organizations management account or a CloudTrail delegated administrator — automatically logs every existing and future member account to one central bucket, and member accounts cannot modify, stop, or delete it.
+**The concept.** An organization trail, created from the management account or a CloudTrail delegated administrator, logs every existing and future member account to one bucket, and member accounts cannot stop, modify or delete it.
 
-**Why this is correct.** The four requirements (all accounts, future accounts, central delivery, no member opt-out) are the four defining properties of an organization trail. StackSets-deployed per-account trails miss new accounts until redeployed and stay under member-admin control. Security Lake is a normalization and analytics layer, not the mechanism that establishes organization-wide trail logging. The 90-day event history is a per-account console convenience, not an archive.
+**Why this is correct.** Four requirements decide this: every current account, every future account, native JSON files in one bucket, and no member opt-out. Only the organization trail meets all four. The StackSet design reaches new accounts automatically, which makes it tempting, but the trails it creates belong to the member accounts and their administrators can stop them. Security Lake and a CloudTrail Lake event data store both cover the whole organization, but neither delivers native CloudTrail JSON log files to S3 — Security Lake writes OCSF Parquet and CloudTrail Lake keeps events in its own store.
 
 **How to reason it out**
 
-1. From the management account or CloudTrail delegated administrator, create an organization trail.
-2. Make it multi-Region so activity in unused Regions is captured.
-3. Point delivery at the hardened bucket in the log archive account.
-4. Verify a new test account's activity appears in the central bucket with no additional setup.
+1. List the hard constraints: all current and future accounts, JSON files in one bucket, no member opt-out.
+2. Eliminate anything that stores events in another format or store (Security Lake, CloudTrail Lake).
+3. Of the trail-based designs, ask who owns the trail: a member-account trail can be stopped by that account's administrators.
+4. Choose the organization trail from the management account (or delegated administrator) delivering to the log archive bucket.
 
-> **Exam tip:** One organization trail covers every current and future account centrally, and member administrators cannot stop or modify it.
+> **Exam tip:** Org-wide, future-proof, central and not stoppable by members: that is an organization trail, not trails deployed into each account.
 
 </details>
 
@@ -128,21 +128,61 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Incident Response*
 
-**A security architect is documenting an incident response plan aligned with the AWS Security Incident Response Guide. During which phase should the team create scoped responder IAM roles, stand up a dedicated forensics account, and register security contacts on every account?** Choose one.
+**A company runs 40 accounts in AWS Organizations. In the last incident, responders waited three hours while an administrator wrote IAM permissions in the affected account. Responders work from a security tooling account and must now be able to investigate and contain in a member account within minutes, with no long-term credentials and no standing administrator rights. What should the security team do?** Choose one.
 
-- **a.** Preparation
-- **b.** Containment, eradication, and recovery
-- **c.** Post-incident activity
-- **d.** Detection and analysis
+- **a.** Use a StackSet to deploy a role with investigation and containment permissions to each account, trusting the security tooling account.
+- **b.** Create an IAM Identity Center permission set that an administrator assigns to responders for the affected account when an incident opens.
+- **c.** Use a StackSet to create an IAM user per responder in each account, with investigation and containment permissions attached.
+- **d.** Use a StackSet to deploy a role with the AdministratorAccess policy to each account, trusting the security tooling account.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: a**
 
-- **a** ✅ Provisioning responder access, staging a forensics account, and registering contacts are all preparation activities — they must be in place before any event so responders are not building access mid-incident.
+- **a** ✅ Correct. The role exists before the incident, so responders assume it in minutes; it carries only investigation reads and targeted containment actions; it issues temporary credentials; and each AssumeRole call is recorded in CloudTrail, so every responder action is attributable.
+- **b** ❌ Identity Center gives temporary credentials, but the assignment is made by an administrator after the incident opens, which is the delay the team is trying to remove. The permission set would need to be assigned in advance.
+- **c** ❌ Pre-provisioned and scoped, but IAM users authenticate with passwords or long-term access keys, and 40 copies of every responder identity multiply the credentials an attacker can steal. The requirement rules out long-term credentials.
+- **d** ❌ Fast and cross-account, but it is standing administrator access in every account: whoever compromises a responder identity can do anything anywhere. The requirement rules out standing administrator rights.
+
+**The concept.** Responder access is a preparation control: a least-privilege incident response role in every account, deployed as code (for example with CloudFormation StackSets) and assumable from a central security tooling account.
+
+**Why this is correct.** The deciding facts are timing and scope. Access that is created during the incident (an administrator assigning a permission set) repeats the three-hour delay. Access that is ready but over-broad (AdministratorAccess) turns one compromised responder into an organization-wide compromise. IAM users are ready and can be scoped, but they bring long-term credentials. The pre-deployed scoped role satisfies all three constraints and leaves a CloudTrail record of each assumption.
+
+**How to reason it out**
+
+1. List the constraints: minutes to access, no long-term credentials, no standing administrator rights.
+2. Reject any design that grants access after the incident opens.
+3. Reject designs that use IAM users (long-term credentials) or AdministratorAccess (standing admin).
+4. Choose a pre-deployed role with investigation reads plus targeted containment actions, trusted by the security tooling account.
+
+> **Exam tip:** Provision responder roles before the incident: least privilege, deployed to every account, assumed cross-account with temporary credentials.
+
+</details>
+
+📖 Learn this topic: [Design and Test an AWS Incident Response Plan (SCS-C03)](https://www.savemycert.com/revision/aws-security-specialty/aws-incident-response-plan/?utm_source=github&utm_medium=readme&utm_campaign=scs-c03-study-guide)
+
+---
+
+## Question 5
+
+*Incident Response*
+
+**A security architect is documenting an incident response plan aligned with the AWS Security Incident Response Guide. During which phase should the team create scoped responder IAM roles, stand up a dedicated forensics account, and register security contacts on every account?** Choose one.
+
+- **a.** Post-incident activity
+- **b.** Containment, eradication, and recovery
+- **c.** Preparation
+- **d.** Detection and analysis
+
+<details>
+<summary>Show answer and explanation</summary>
+
+**Answer: c**
+
+- **a** ❌ Post-incident work is root-cause analysis and control iteration after the event; the forensics account and responder roles were needed long before this point.
 - **b** ❌ This phase executes the response using pre-staged roles and accounts. Creating IAM permissions or a forensics account here is slow and, if IAM itself is compromised, potentially dangerous.
-- **c** ❌ Post-incident work is root-cause analysis and control iteration after the event; the forensics account and responder roles were needed long before this point.
+- **c** ✅ Provisioning responder access, staging a forensics account, and registering contacts are all preparation activities — they must be in place before any event so responders are not building access mid-incident.
 - **d** ❌ This phase validates the signal and reconstructs who did what; it consumes the access and tooling prepared earlier rather than building it.
 
 **The concept.** The AWS Security Incident Response Guide follows four phases: preparation; detection and analysis; containment, eradication, and recovery; and post-incident activity. Preparation is the phase Task 2.1 tests hardest.
@@ -164,79 +204,39 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 ---
 
-## Question 5
-
-*Incident Response*
-
-**A company with 40 AWS accounts under AWS Organizations wants responders to be able to investigate and contain incidents in any account within minutes, without an administrator hand-crafting IAM permissions while an incident is in progress. Which design BEST meets this requirement?** Choose one.
-
-- **a.** Rely on AWS Support to grant the security team temporary access to affected accounts when they open a case.
-- **b.** Give the incident response team AdministratorAccess in the management account and have them create IAM users in affected accounts when an incident occurs.
-- **c.** Pre-provision a dedicated incident response role in every account, scoped to investigation reads plus targeted containment actions, that responders assume cross-account from the security account.
-- **d.** Store long-term access keys for a break-glass admin user in each account inside a shared password vault for responders to use during incidents.
-
-<details>
-<summary>Show answer and explanation</summary>
-
-**Answer: c**
-
-- **a** ❌ AWS will not investigate inside your workloads for you under the shared responsibility model, and waiting on a support case defeats the minutes-not-hours requirement.
-- **b** ❌ Creating access mid-incident is slow and error-prone, standing IAM users are a liability, and if the incident is an IAM compromise this path may be unavailable or actively dangerous.
-- **c** ✅ Responder access exists before the event, is scoped to what responders actually need, and the cross-account assumption is logged in CloudTrail — exactly the prepared, auditable access the guide recommends.
-- **d** ❌ Long-term keys distributed broadly are a large attack surface, and this is not scoped responder access — break-glass is a tightly controlled last resort, not the primary responder path.
-
-**The concept.** The most tested preparation idea is that responder access must be pre-provisioned. A scoped IR role in every account, assumed cross-account from a central security account, is the standard pattern.
-
-**Why this is correct.** The pre-provisioned scoped IR role gives immediate, least-privilege, auditable access from one identity boundary. Building IAM users mid-incident is slow and fails when IAM is the thing compromised. Distributed long-term break-glass keys are an unscoped attack surface, not the everyday responder path. AWS Support does not perform in-account investigation for you.
-
-**How to reason it out**
-
-1. Design a least-privilege IR role: broad read plus targeted containment (modify security groups, deactivate keys, snapshot volumes, tag).
-2. Deploy the role to every account with a trust policy allowing assumption from the security account.
-3. Rehearse the cross-account assumption so responders are practiced.
-4. Rely on CloudTrail to record every responder assume-role and action.
-
-> **Exam tip:** Cross-account, pre-provisioned, least-privilege responder roles beat any plan that creates access during the incident.
-
-</details>
-
-📖 Learn this topic: [Design and Test an AWS Incident Response Plan (SCS-C03)](https://www.savemycert.com/revision/aws-security-specialty/aws-incident-response-plan/?utm_source=github&utm_medium=readme&utm_campaign=scs-c03-study-guide)
-
----
-
 ## Question 6
 
 *Incident Response*
 
-**At 2 a.m. GuardDuty reports Backdoor:EC2/C&CActivity.B on a production EC2 instance backed by an EBS volume. The team must preserve evidence for a possible prosecution. Which action should the responder take FIRST?** Choose one.
+**A GuardDuty Backdoor:EC2/C&CActivity.B finding names a production EC2 instance with two EBS volumes. The responder has already swapped it to an isolation security group and moved it out of its Auto Scaling group. Legal counsel says the disk contents may be needed in court. Which action should the responder take next?** Choose one.
 
-- **a.** Stop the instance so it can be examined offline later.
-- **b.** Reboot the instance to clear the malicious processes.
-- **c.** Terminate the instance immediately to stop the command-and-control activity.
-- **d.** Create EBS snapshots of the instance's volumes before making any change to the instance.
+- **a.** Stop the instance so its disk state is frozen, then snapshot both EBS volumes while it is stopped.
+- **b.** Patch the exploited package with Systems Manager Patch Manager, then snapshot both EBS volumes.
+- **c.** Run an antivirus scan on the instance through Systems Manager Run Command to locate the backdoor binary.
+- **d.** Snapshot both EBS volumes while the instance keeps running, before anything else is done on it.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: d**
 
-- **a** ❌ Stopping the instance loses volatile memory and, on instance-store-backed instances, the ephemeral disks; evidence capture must precede any stop.
-- **b** ❌ A reboot destroys volatile memory and disrupts the disk state, contaminating evidence while not reliably removing a persistent backdoor.
-- **c** ❌ Terminating first destroys memory, the instance store, and possibly the EBS volumes if delete-on-termination is set — exactly the evidence a prosecution needs.
-- **d** ✅ Snapshotting first captures the disk exactly as the attacker left it, giving a defensible point-in-time baseline; every later action alters state, so evidence must be preserved before anything else.
+- **a** ❌ Stopping loses the instance's memory (and any instance-store data) and runs shutdown scripts that write to disk; the snapshot must come before any stop.
+- **b** ❌ Patching is eradication. It overwrites the vulnerable files and logs on the disk before the evidence has been captured.
+- **c** ❌ The scan writes files, updates signatures and changes access times on the disk; anything run on the box before the disk is captured alters the evidence it is meant to find.
+- **d** ✅ EBS snapshots are point-in-time and can be taken from a running instance; taking them first preserves the disk as the attacker left it and gives the defensible baseline every later step is compared with.
 
-**The concept.** Order of operations is everything in live response: capture evidence before any destructive or state-altering action. The EBS snapshot is the defensible baseline.
+**The concept.** After containment, evidence is captured before any action that changes the instance: EBS snapshots of the running instance come first; scanning, patching, stopping and terminating come later.
 
-**Why this is correct.** Snapshotting the volumes first preserves the disk exactly as found. Terminating, stopping, or rebooting all destroy volatile or on-disk evidence before it is captured, which is fatal when evidence must support prosecution.
+**Why this is correct.** The instance is already isolated and safe from Auto Scaling, so the next step is evidence capture. A snapshot of a running instance's volumes records the disk exactly as it is now. Every tempting alternative changes state first: an antivirus scan writes to the disk and touches file metadata, patching overwrites the files that show how the attacker got in, and stopping the instance destroys memory and triggers shutdown writes. Stopping first feels like it 'freezes' the disk, but it gives up volatile evidence for no gain because snapshots do not need a stopped instance.
 
 **How to reason it out**
 
-1. Validate the finding and identify the affected volumes.
-2. Create EBS snapshots of every attached volume first.
-3. Then proceed to isolate, capture memory, and eradicate.
-4. Never terminate or stop before snapshots exist.
+1. Note that containment (isolation, Auto Scaling) is already done.
+2. Ask which option captures evidence without changing the instance.
+3. Recall that EBS snapshots work on a running instance.
+4. Reject scanning and patching (they write to disk) and stopping (loses memory, adds shutdown writes).
 
-> **Exam tip:** Snapshot EBS volumes before anything else on a compromised instance — terminating, stopping, or rebooting first destroys the evidence.
+> **Exam tip:** Contain, then snapshot the running instance's volumes before you scan, patch, stop or terminate anything.
 
 </details>
 
@@ -248,35 +248,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Infrastructure Security*
 
-**A company runs a public API behind an internet-facing Network Load Balancer (NLB) that forwards TCP traffic to EC2 instances. After an OWASP Top 10 assessment, the security team wants to inspect and filter inbound HTTP requests with AWS WAF managed rules. What is the correct way to make WAF protection possible for this workload?** Choose one.
+**A company exposes a public HTTPS API through an internet-facing Network Load Balancer whose TLS listeners forward to EC2 instances. An OWASP Top 10 assessment requires AWS WAF managed rules to inspect every request. The platform team will not change the load balancer type or its targets this quarter. What should the security engineer do?** Choose one.
 
-- **a.** Enable AWS Shield Advanced on the NLB, which applies the OWASP managed WAF rules automatically.
-- **b.** Attach an AWS WAF web ACL to each EC2 instance's elastic network interface using an instance-level association.
-- **c.** Place an Amazon CloudFront distribution in front of the NLB and associate a CloudFront-scoped AWS WAF web ACL with the distribution.
-- **d.** Associate an AWS WAF web ACL directly with the Network Load Balancer and enable the Core rule set.
+- **a.** Subscribe to Shield Advanced for the NLB Elastic IPs and turn on automatic application layer mitigation.
+- **b.** Create a Regional web ACL with the Core rule set and associate it with the Network Load Balancer.
+- **c.** Put a CloudFront distribution in front of the NLB and associate a global web ACL with the distribution.
+- **d.** Replace the NLB with an Application Load Balancer and associate a Regional web ACL with the new ALB.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: c**
 
-- **a** ❌ Shield Advanced provides DDoS protection and can auto-mitigate layer 7 attacks only where a WAF web ACL is already associated; it does not add WAF to an NLB or apply OWASP content rules on its own.
-- **b** ❌ WAF has no per-ENI or per-EC2-instance association; it only attaches to CloudFront, ALB, API Gateway REST stages, AppSync, Cognito user pools, and App Runner, so this is not a valid deployment.
-- **c** ✅ WAF attaches to CloudFront, so introducing a CloudFront distribution as the public entry point creates a supported layer 7 insertion point where the web ACL can inspect and filter HTTP requests before they reach the NLB origin.
-- **d** ❌ AWS WAF cannot be associated with a Network Load Balancer at all — NLBs operate at layer 4 and are not a supported WAF attachment point, so this configuration is impossible.
+- **a** ❌ Elastic IP protections get network and transport layer mitigation, not OWASP request inspection. Automatic application layer mitigation applies only to CloudFront and ALB protections through a web ACL, and it is now legacy: Since 26 March 2026 the AWS WAF Anti-DDoS managed rule group is the default HTTP flood protection and supersedes this legacy Shield Advanced feature (new Shield Advanced customers must ask AWS Support for it).
+- **b** ❌ AWS WAF does not support Network Load Balancers as an associated resource, Regional scope or not. An NLB works at layer 4 and offers WAF no HTTP request to inspect.
+- **c** ✅ CloudFront is a supported WAF insertion point and can use the NLB as its custom origin, so a CloudFront-scope web ACL inspects every HTTP request before it reaches the unchanged NLB and instances.
+- **d** ❌ An ALB is a supported WAF resource and this would work technically, but it changes the load balancer type, which the platform team has ruled out for this quarter.
 
-**The concept.** AWS WAF only associates with CloudFront distributions, Application Load Balancers, API Gateway REST API stages, AppSync GraphQL APIs, Cognito user pools, and App Runner services — never with EC2 instances or Network Load Balancers.
+**The concept.** AWS WAF associates with CloudFront distributions, Application Load Balancers, API Gateway REST API stages, AppSync GraphQL APIs, Cognito user pools, App Runner services, Verified Access instances and Amplify apps. It cannot be associated with a Network Load Balancer or an EC2 instance.
 
-**Why this is correct.** Because an NLB is not a WAF attachment point, the workload needs a supported layer 7 entry point, and putting CloudFront in front of the NLB provides exactly that so a CloudFront-scoped web ACL can filter HTTP requests. Associating WAF directly with the NLB is impossible. There is no per-EC2 or per-ENI WAF association. Shield Advanced defends against DDoS and can auto-mitigate L7 floods only when a web ACL already exists; it does not add WAF coverage or OWASP content filtering to an NLB by itself.
+**Why this is correct.** The NLB is not a WAF resource, so the workload needs a supported layer 7 insertion point in front of it. A CloudFront distribution with the NLB as its origin provides one without touching the load balancer or targets, and its web ACL must be created in the CloudFront (global) scope in us-east-1. Swapping the NLB for an ALB is the tempting near-twin: it works, but it breaks the stated constraint. A Regional web ACL cannot be associated with an NLB at all. Shield Advanced automatic application layer mitigation exists only for CloudFront and ALB protections, relies on a web ACL and has been superseded by the Anti-DDoS managed rule group since March 2026, so it adds nothing for NLB Elastic IPs.
 
 **How to reason it out**
 
-1. Recognize that the NLB and EC2 instances are not valid WAF attachment points.
-2. Introduce a supported insertion point by placing CloudFront in front of the workload.
-3. Create a web ACL in the CloudFront (global) scope in us-east-1 and add AWS Managed Rules such as the Core rule set.
-4. Associate the web ACL with the distribution and lock the origin so traffic must pass through CloudFront.
+1. Check whether the resource in the path is a supported WAF association target; an NLB is not.
+2. Apply the constraint: the load balancer type and targets must stay, which rules out moving to an ALB.
+3. Add a supported insertion point in front of the NLB: a CloudFront distribution using the NLB as a custom origin.
+4. Create the web ACL in the CloudFront (global) scope in us-east-1 with the managed rule groups and associate it with the distribution.
 
-> **Exam tip:** To use AWS WAF with an NLB or bare EC2, you must add a supported layer 7 insertion point such as CloudFront — WAF never attaches to an NLB or an instance directly.
+> **Exam tip:** No WAF on an NLB or instance: add a supported insertion point such as CloudFront in front of it, or change the load balancer to an ALB if that is allowed.
 
 </details>
 
@@ -288,35 +288,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Infrastructure Security*
 
-**An e-commerce platform served through Amazon CloudFront experienced a large volumetric DDoS attack. Auto Scaling and data transfer charges spiked during the event, and the finance team is disputing the resulting bill. The security team wants AWS to absorb scaling charges directly attributable to future DDoS attacks and to have expert help available during an active event. Which solution meets these requirements?** Choose one.
+**An e-commerce site serves traffic through a CloudFront distribution in front of an Application Load Balancer. During a recent DDoS attack, the distribution's data transfer charges and the Auto Scaling group behind the ALB both spiked. Finance wants charges like these credited after future attacks, and the team wants DDoS experts available during an event. The company has Enterprise Support. What should the team do?** Choose one.
 
-- **a.** Rely on AWS Shield Standard, which is automatically enabled and reimburses DDoS-related scaling charges for all customers.
-- **b.** Subscribe to AWS Shield Advanced and enroll the CloudFront distribution and related resources, using its DDoS cost protection and Shield Response Team access.
-- **c.** Enable AWS Firewall Manager, which reimburses DDoS scaling costs across the organization.
-- **d.** Add a rate-based AWS WAF rule and request AWS Support credits through a standard support case after each attack.
+- **a.** Subscribe to Shield Advanced and protect the distribution, relying on it to cover charges on its ALB origin.
+- **b.** Subscribe to Shield Advanced and add both the distribution and the ALB as separate protected resources.
+- **c.** Subscribe to Shield Advanced and protect the ALB, relying on Shield Standard at the edge for the distribution.
+- **d.** Keep Shield Standard and add the anti-DDoS managed rule group to web ACLs on the distribution and the ALB.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: b**
 
-- **a** ❌ Shield Standard is free and provides automatic L3/4 mitigation, but it offers no cost protection and no access to the Shield Response Team, so it cannot refund scaling charges or provide event support.
-- **b** ✅ Shield Advanced provides DDoS cost protection credits for scaling charges caused by attacks on protected resources and 24/7 access to the Shield Response Team, directly meeting both the billing and expert-support requirements.
-- **c** ❌ Firewall Manager centrally deploys and enforces WAF and Shield Advanced policies across accounts, but it is a management layer and does not itself provide cost protection or attack-time support.
-- **d** ❌ A rate-based rule helps mitigate L7 floods but provides no billing protection, and ad hoc support credits are not a guaranteed, contractual DDoS cost-protection mechanism the way Shield Advanced credits are.
+- **a** ❌ Cost protection follows the protected-resource list. Protecting the distribution does not extend to its origin, so the Auto Scaling charges behind the ALB would not be credited.
+- **b** ✅ Each resource whose charges spiked is a protection, so attack-driven charges on either can be claimed under cost protection, and the Shield Response Team is available because the company has Enterprise Support.
+- **c** ❌ Shield Standard still mitigates attacks on the distribution, but it gives no cost protection, so the distribution's attack-driven data transfer charges would not be credited.
+- **d** ❌ The Anti-DDoS managed rule group mitigates HTTP floods on both resources, but Shield Standard offers no cost protection and no Shield Response Team, so neither requirement is met.
 
-**The concept.** AWS Shield Advanced adds DDoS cost protection (credits for scaling charges caused by an attack on protected resources) and 24/7 Shield Response Team access on top of the always-on L3/4 mitigation that Shield Standard provides for free.
+**The concept.** Shield Advanced cost protection credits scaling charges (for example data transfer, Auto Scaling, Route 53 queries) caused by a DDoS attack only on resources that are protected by Shield Advanced. The Shield Response Team (SRT) is available to subscribers with Business or Enterprise Support.
 
-**Why this is correct.** The two requirements — absorb attack-driven scaling charges and provide expert help during events — map precisely to Shield Advanced cost protection and SRT access, which is why enrolling the distribution in Shield Advanced is correct. Shield Standard has neither capability. A rate-based WAF rule mitigates traffic but gives no billing relief or contractual support. Firewall Manager deploys Shield/WAF policies at scale but does not itself reimburse costs or staff an event.
+**Why this is correct.** Both the distribution and the ALB incurred attack-driven charges, so both must be Shield Advanced protected resources for cost protection to cover them, and the Enterprise Support plan gives Shield Response Team access. Protecting the distribution does not cover its origin, and leaving the distribution on Shield Standard leaves its data transfer charges uncovered. The Anti-DDoS managed rule group on Shield Standard mitigates floods on both resources but provides neither cost protection nor SRT access.
 
 **How to reason it out**
 
-1. Identify that the requirement includes both cost protection and attack-time expert support.
-2. Subscribe to AWS Shield Advanced (one-year commitment).
-3. Explicitly enroll the CloudFront distribution and any related protected resources.
-4. Engage the Shield Response Team during events and claim cost-protection credits for attack-driven scaling charges.
+1. Map the requirements: credits for attack-driven charges and expert help mean Shield Advanced.
+2. List every resource whose charges spiked: the distribution and the ALB.
+3. Recall that cost protection applies only to protected resources, so add each of them.
+4. Confirm the support plan is Business or Enterprise so the SRT can be engaged.
 
-> **Exam tip:** Reimbursement of DDoS-driven scaling charges plus expert help during an attack is the signature of Shield Advanced (cost protection + SRT) — Shield Standard offers neither.
+> **Exam tip:** Shield Advanced cost protection follows the protected-resource list: every resource whose charges you want credited must be added as a protection.
 
 </details>
 
@@ -328,35 +328,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Infrastructure Security*
 
-**A web application running on EC2 has a server-side request forgery (SSRF) vulnerability. An attacker used it to make the application fetch http://169.254.169.254/latest/meta-data/iam/security-credentials/ and exfiltrated the instance role's temporary credentials. Which change would MOST directly prevent this specific credential-theft technique on the affected fleet?** Choose one.
+**A web application on Amazon EC2 has a server-side request forgery flaw that lets an attacker make it send arbitrary HTTP GET requests. The attacker used it to read the instance role's temporary credentials from the instance metadata service. The application never reads instance metadata itself. Which change MOST directly closes this credential-theft path on the fleet?** Choose one.
 
-- **a.** Enable AWS WAF on the instances to block requests to the metadata endpoint.
-- **b.** Enforce IMDSv2 by setting HttpTokens to required so metadata reads require a token obtained via a custom-header PUT request.
-- **c.** Add a security group rule denying outbound traffic to 169.254.169.254.
-- **d.** Attach static IAM access keys to the instances instead of using an instance role.
+- **a.** Add a network ACL outbound rule that denies 169.254.169.254/32 traffic
+- **b.** Set the metadata option HttpTokens to required on every instance in the fleet
+- **c.** Set the metadata response hop limit to 1 on every instance in the fleet
+- **d.** Enable Amazon GuardDuty Runtime Monitoring for every instance in the fleet
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: b**
 
-- **a** ❌ WAF does not attach to EC2 instances and inspects inbound web requests at edge services, not an application's outbound fetches to the internal metadata service, so it cannot stop this SSRF.
-- **b** ✅ IMDSv2 requires a session token retrieved with a PUT request carrying a custom header before any metadata read; typical SSRF primitives can issue simple GETs but not custom-header PUTs, so the attacker cannot obtain the token and the credential-theft chain breaks.
-- **c** ❌ The link-local metadata address is not reachable through security groups, which do not filter link-local instance-metadata traffic, so such a rule has no effect on IMDS access.
-- **d** ❌ Static keys are worse: they are long-lived, must be stored on the host, and if leaked cannot be automatically rotated or scoped like instance-role credentials; this increases risk rather than stopping the SSRF path.
+- **a** ❌ Traffic to the link-local metadata address never leaves the instance and is not filtered by network ACLs or security groups, so the rule has no effect.
+- **b** ✅ With HttpTokens required, every metadata read needs a session token that is only issued in response to a PUT request carrying a custom header. A GET-only SSRF primitive cannot obtain the token, so the credential path is closed.
+- **c** ❌ The hop limit only governs how far the IMDSv2 token PUT response can travel. The SSRF requests originate on the instance itself, and IMDSv1 GETs ignore the hop limit, so credentials stay readable.
+- **d** ❌ Runtime Monitoring and the credential-exfiltration findings detect misuse after the fact; they do not stop the application from fetching the credentials.
 
-**The concept.** IMDSv2 makes metadata access session-oriented: a client must first obtain a token via a PUT with a custom header, then present it on every read, which defeats SSRF primitives limited to simple GET requests.
+**The concept.** IMDSv2 is session-oriented: a client first sends a PUT with the X-aws-ec2-metadata-token-ttl-seconds header to get a token, then presents it on each read. Requiring tokens (HttpTokens=required) turns off the token-less IMDSv1 path.
 
-**Why this is correct.** Requiring IMDSv2 (HttpTokens=required) directly blocks the SSRF-to-credential-theft chain because the attacker cannot issue the token-obtaining custom-header PUT. Static keys are more dangerous, not less. Security groups do not filter the link-local metadata address. WAF does not attach to instances or inspect outbound metadata fetches.
+**Why this is correct.** SSRF flaws usually let an attacker control the URL of a simple GET, not the method or headers. Requiring IMDSv2 removes the one-GET credential path. The hop limit is defence in depth for containers and forwarding hosts, but it does nothing while IMDSv1 is still allowed and the request comes from the host. Network ACLs and security groups do not filter link-local metadata traffic. GuardDuty detects credential use from outside AWS but prevents nothing.
 
 **How to reason it out**
 
-1. Recognize the attack reads instance-role credentials from the metadata service via SSRF.
-2. Set instance metadata options to HttpTokens=required (IMDSv2) on the affected instances.
-3. Bake the default into AMIs (ImdsSupport v2.0) and set account-level metadata defaults.
-4. Verify with AWS Config that no instance still permits IMDSv1.
+1. Identify the attack primitive: attacker-controlled GET requests from the instance.
+2. Ask which control makes a GET alone insufficient to read metadata.
+3. Recall that IMDSv2 requires a token obtained through a custom-header PUT.
+4. Rule out controls that do not apply to link-local traffic or that only detect.
 
-> **Exam tip:** The immediate fix for SSRF-based EC2 credential theft is enforcing IMDSv2 with HttpTokens=required — never static keys or edge/network controls that do not touch IMDS.
+> **Exam tip:** SSRF credential theft from EC2 is closed by requiring IMDSv2 tokens; hop limits, network filters and detectors are not substitutes.
 
 </details>
 
@@ -368,35 +368,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Infrastructure Security*
 
-**A security group allows inbound HTTPS to an instance but has no outbound rule permitting the ephemeral port range, yet clients report HTTPS works perfectly. What explains this, and how would the outcome differ if the same allow-inbound-only configuration were enforced with a network ACL instead?** Choose one.
+**To add a subnet-level egress control, a team attaches a custom network ACL to a private subnet; the instances' security group is unchanged. The ACL allows outbound TCP 443 to 0.0.0.0/0 and inbound TCP 22 from the bastion subnet only. Package downloads over HTTPS from the subnet's instances now time out. Which change restores them?** Choose one.
 
-- **a.** Both security groups and network ACLs are stateful, so neither needs an explicit return rule; the behavior is identical.
-- **b.** The security group is stateful, so return traffic for the allowed inbound connection is permitted automatically; a network ACL is stateless and would drop the outbound reply unless the ephemeral return-port range is explicitly allowed.
-- **c.** The security group works because it evaluates rules in numbered order and stops at the first match, unlike a network ACL.
-- **d.** A network ACL would also allow the return traffic automatically because statefulness is a property of the subnet, not the control.
+- **a.** Add an outbound ACL allow for TCP 1024-65535 to 0.0.0.0/0 for the replies.
+- **b.** Add an inbound ACL allow for TCP 1024-65535 from 0.0.0.0/0 for the replies.
+- **c.** Add an inbound security group allow for TCP 443 from 0.0.0.0/0 for the replies.
+- **d.** Add an inbound ACL allow for TCP 443 from 0.0.0.0/0 for the replies.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: b**
 
-- **a** ❌ Network ACLs are stateless, not stateful, so this is wrong. The reply would be dropped by a NACL without an explicit outbound ephemeral rule.
-- **b** ✅ Statefulness is the core difference: an SG tracks the connection and lets the reply out without an explicit outbound rule, while a NACL evaluates each direction independently and needs an outbound ephemeral allow.
-- **c** ❌ Ordered, first-match evaluation describes network ACLs, not security groups. Security groups evaluate all rules and are allow-only.
-- **d** ❌ Statefulness belongs to the security group, not the subnet or the NACL. A NACL always requires explicit return-traffic rules.
+- **a** ❌ Wrong direction. The instance initiated the connection, so the replies arrive inbound; outbound ephemeral rules are what a server subnet needs for its responses.
+- **b** ✅ The ACL is stateless: the repository replies from port 443 to the instance's ephemeral port, so the inbound direction needs an allow for the ephemeral destination range.
+- **c** ❌ Security groups are stateful, so replies to an allowed outbound connection are already permitted; the drop is happening at the stateless ACL.
+- **d** ❌ ACL rules match the destination port. The reply's destination is the client's ephemeral port, not 443, so an inbound 443 rule never matches it.
 
-**The concept.** Security groups are stateful (return traffic for an allowed connection is automatic) and allow-only; network ACLs are stateless, so each direction is evaluated separately and return traffic must be explicitly permitted.
+**The concept.** Security groups are stateful (replies to an allowed connection are tracked and permitted automatically); network ACLs are stateless, so each direction needs its own rule and rules match on the destination port.
 
-**Why this is correct.** Because the SG is stateful, the HTTPS reply is allowed without any outbound rule, so the connection works. A NACL, being stateless, would need an explicit outbound rule for the ephemeral destination port of the reply, or it would REJECT it. Option a wrongly calls NACLs stateful; option c attributes NACL ordered evaluation to the SG; option d invents subnet-level statefulness that does not exist.
+**Why this is correct.** The instances start the connection, so the request leaves on destination port 443 and the reply comes back inbound to the instance's ephemeral port. The security group still permits that reply implicitly because it tracks connections. The ACL does not, and its inbound rules only allow SSH, so the reply is dropped. The fix is an inbound allow for the ephemeral range. An inbound 443 rule is tempting but matches the wrong port; an outbound ephemeral rule is the fix for the opposite case, where the subnet hosts a server.
 
 **How to reason it out**
 
-1. Identify that the working control is a stateful security group.
-2. Recall that stateful means return traffic for an allowed flow is permitted automatically.
-3. Contrast with a network ACL, which is stateless and evaluates each direction independently.
-4. Conclude the NACL would drop the reply without an explicit outbound ephemeral rule.
+1. Identify who initiates the connection: here the instance is the client.
+2. Trace the reply: source port 443, destination the client's ephemeral port, arriving inbound.
+3. Remember ACL rules match destination ports and are evaluated per direction.
+4. Add the inbound ephemeral-range allow; nothing changes on the stateful security group.
 
-> **Exam tip:** Stateful SG return traffic is automatic; stateless NACLs always need an explicit rule for the ephemeral return ports.
+> **Exam tip:** Stateless ACL: the reply needs a rule in the opposite direction, on the ephemeral destination port of whoever started the connection.
 
 </details>
 
@@ -408,35 +408,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Identity and Access Management*
 
-**A security engineer enforces MFA by attaching an identity policy that denies all actions when MFA is absent, using the condition "Bool": { "aws:MultiFactorAuthPresent": "false" }. Console users who have not yet enrolled a device are correctly blocked, but a scheduled job running under an IAM user's long-term access keys continues to call APIs unaffected. What is the cause and the fix?** Choose one.
+**A security engineer enforces MFA with an identity policy statement that denies all actions under the condition "Bool": { "aws:MultiFactorAuthPresent": "false" }. Console users who have not enrolled a device are blocked as intended, but a nightly job that signs requests with an IAM user's long-term access keys still calls every API without error. What is the cause, and what change closes the gap?** Choose one.
 
-- **a.** Requests signed with long-term access keys omit aws:MultiFactorAuthPresent from the request context, so plain Bool never matches them; switch the operator to BoolIfExists so the absent key is treated as a match and access-key traffic is denied.
-- **b.** The deny is measuring the wrong thing; replace aws:MultiFactorAuthPresent with aws:MultiFactorAuthAge so that any credential older than the MFA window is denied.
-- **c.** aws:MultiFactorAuthPresent evaluates to true for access keys, so the deny never applies; change the operator to StringEquals to force a case-sensitive comparison.
-- **d.** Long-term access keys bypass identity-based policies, so the deny can never reach them; only a service control policy can restrict access-key requests.
+- **a.** The key is missing from access-key requests, so Bool never matches; switch the deny to BoolIfExists.
+- **b.** The key is present and true for access-key requests; keep Bool but compare it against "true" in the deny.
+- **c.** The key covers console sign-in alone; test aws:MultiFactorAuthAge with NumericGreaterThan in the deny.
+- **d.** The key is missing from access-key requests; add a Null condition on the key with the value "false".
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: a**
 
-- **a** ✅ aws:MultiFactorAuthPresent is only populated for temporary credentials. Long-term access keys leave the key out of the context entirely, so a plain Bool comparison finds nothing to evaluate and the deny does not fire. BoolIfExists treats the missing key as satisfying the condition, extending the deny to access-key callers — which is correct because a raw access key can never carry MFA.
-- **b** ❌ aws:MultiFactorAuthAge measures how long ago MFA was performed for a session that has MFA; it is also absent for long-term keys and does not solve the exemption. It is a supplement for re-authentication windows, not the fix here.
-- **c** ❌ The key is not present at all for access-key requests, not present-and-true. StringEquals is a string operator and would not correct a missing-key evaluation; the boolean IfExists variant is the documented pattern.
-- **d** ❌ Access keys do not bypass identity policies — the calling principal's policies are fully evaluated. The BoolIfExists fix works at the identity-policy level; no SCP is required to close the gap.
+- **a** ✅ aws:MultiFactorAuthPresent is added to the request context only for temporary credentials. With the key absent, a plain Bool condition cannot match and the deny is skipped. BoolIfExists treats a missing key as a match, so the deny now also applies to access-key callers.
+- **b** ❌ Long-term access-key requests do not carry the key at all, so it is not "present and true". Comparing against "true" would deny every MFA-authenticated session instead of the access-key traffic.
+- **c** ❌ aws:MultiFactorAuthAge is also absent from long-term access-key requests, so a numeric condition on it does not match them either. It limits how long ago MFA happened for sessions that have MFA.
+- **d** ❌ Null with "false" matches only when the key is present, so it still skips access-key requests where the key is absent. Null with "true" would target them; "false" inverts the intent.
 
-**The concept.** aws:MultiFactorAuthPresent is only in the request context for temporary credentials. Bool requires the key to exist to match; BoolIfExists treats an absent key as a match, which is what extends an MFA deny to long-term access keys.
+**The concept.** aws:MultiFactorAuthPresent is in the request context only when the call uses temporary credentials. Requests signed with long-term access keys omit it, and a condition operator without IfExists does not match a missing key.
 
-**Why this is correct.** Access-key requests carry no MFA context, so plain Bool finds no key and the false comparison never triggers the deny, exempting them silently. BoolIfExists treats the missing key as a match and denies them — the intended posture, since a standalone access key can never present MFA. Option c misdescribes the key as present-and-true and reaches for a string operator. Option b swaps in the age key, which is equally absent for access keys and addresses re-authentication timing, not presence. Option d is factually wrong: identity policies are evaluated for access-key callers, so no SCP is needed.
+**Why this is correct.** The symptom is a deny that blocks console users (key present, value false) but not access keys (key absent). A plain Bool comparison needs the key to exist, so access-key traffic slips through. BoolIfExists evaluates to true when the key is missing, extending the deny to callers that cannot carry MFA. Comparing against "true" flips the policy onto MFA users; a Null condition with "false" is the opposite test (key present); aws:MultiFactorAuthAge is absent in exactly the same requests.
 
 **How to reason it out**
 
-1. Recognize that aws:MultiFactorAuthPresent is populated only for temporary (STS) credentials.
-2. Understand that long-term access-key requests omit the key, so plain Bool cannot evaluate to a match.
-3. Replace Bool with BoolIfExists so a missing key is treated as satisfying the false comparison.
-4. Keep a NotAction carve-out for the self-service MFA-enrollment actions so users can still enroll a device.
+1. Note which callers are blocked (console sessions) and which are not (long-term access keys).
+2. Recall that aws:MultiFactorAuthPresent is only populated for temporary credentials.
+3. Recall that a condition on a missing key does not match unless the operator uses IfExists (or a Null test for "true").
+4. Choose BoolIfExists so the deny treats an absent key as "no MFA".
 
-> **Exam tip:** Enforce MFA with BoolIfExists on aws:MultiFactorAuthPresent — plain Bool leaves long-term access-key traffic unrestricted because those requests carry no MFA context.
+> **Exam tip:** An MFA deny must use BoolIfExists on aws:MultiFactorAuthPresent; plain Bool silently exempts long-term access keys.
 
 </details>
 
@@ -448,35 +448,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Identity and Access Management*
 
-**After rolling out an account-wide policy that denies every action when MFA is not present, the security team finds that brand-new IAM users can no longer enroll an MFA device — they are locked out before they can add one. Which change fixes the bootstrap problem while keeping the MFA requirement intact for everything else?** Choose one.
+**A company attaches a policy to every IAM user that denies all actions when aws:MultiFactorAuthPresent is false (BoolIfExists). Existing users with devices work normally, but newly created users who sign in to the console with only a password cannot register their first MFA device, because the enrollment calls are denied too. Which change lets them enroll while leaving MFA required for everything else?** Choose one.
 
-- **a.** Change the condition operator from BoolIfExists to Bool so that first-time users are exempt until they enroll.
-- **b.** Grant new users the AdministratorAccess managed policy temporarily so they can enroll, then remove it after they add a device.
-- **c.** Add a NotAction to the deny statement that exempts the self-service MFA actions (such as iam:CreateVirtualMFADevice, iam:EnableMFADevice, iam:ResyncMFADevice, iam:ListMFADevices) plus iam:GetUser, so a user without MFA can still enroll a device.
-- **d.** Move the MFA deny into a permissions boundary instead of an identity policy so the enrollment actions fall outside the ceiling.
+- **a.** Change the deny's operator from BoolIfExists to Bool so console sessions signed in with a password stop matching.
+- **b.** Move the deny into a permissions boundary on new users so the enrollment actions sit outside it.
+- **c.** Write the deny with NotAction that lists the enrollment actions, such as iam:EnableMFADevice.
+- **d.** Add a separate Allow statement for the MFA enrollment actions and leave the deny statement as it is.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: c**
 
-- **a** ❌ Reverting to Bool would silently exempt all long-term access-key traffic from the MFA requirement — a far larger hole than the enrollment problem, and it still would not carve out the specific enrollment actions cleanly.
-- **b** ❌ The deny overrides any allow, so full admin access would still be blocked while MFA is absent, and handing out admin to bootstrap MFA is a large, unnecessary privilege grant.
-- **c** ✅ A NotAction on the MFA deny leaves the enrollment actions (and the read needed to reach them) reachable without MFA, so a new user can register a device and then satisfy the condition for everything else. This is the documented self-service MFA pattern.
-- **d** ❌ A permissions boundary is a ceiling that also cannot distinguish enrollment actions without the same NotAction carve-out; relocating the same deny does not create a bootstrap path and adds no benefit here.
+- **a** ❌ A password-only console session carries aws:MultiFactorAuthPresent with the value false, so Bool still matches and still denies. The change would also exempt long-term access-key requests.
+- **b** ❌ A deny in a permissions boundary still denies; a boundary only limits the maximum permissions and cannot carve out exceptions from its own deny statement.
+- **c** ✅ With NotAction, the deny applies to everything except the listed self-service actions (create, enable, resync and list MFA devices, plus reading the user's own details), so a user without MFA can enroll a device while every other action still requires MFA.
+- **d** ❌ An explicit deny overrides any allow, so a separate Allow statement for the enrollment actions does not get past the existing deny.
 
-**The concept.** The canonical enforce-MFA policy pairs a broad deny-when-MFA-absent statement with a NotAction that exempts exactly the actions a user needs to enroll their first device.
+**The concept.** An MFA-enforcement deny must exempt the self-service actions a user needs to enroll a device; this is done inside the deny statement with NotAction, because an explicit deny cannot be overridden by an allow.
 
-**Why this is correct.** The NotAction carve-out lets an unenrolled user reach the MFA-management APIs (and the iam:GetUser read they depend on) while everything else stays denied until MFA is present. Granting AdministratorAccess (b) is both blocked by the deny and wildly over-privileged. Reverting to Bool (c) reopens the access-key exemption the team just closed. Moving the deny into a boundary (d) still needs the same carve-out and solves nothing.
+**Why this is correct.** The enrollment calls fail because the deny matches them. The fix is to stop the deny from covering them: NotAction lists the MFA self-service actions (such as iam:CreateVirtualMFADevice, iam:EnableMFADevice, iam:ResyncMFADevice, iam:ListMFADevices) and iam:GetUser, and the deny applies to everything else. A separate Allow loses to the explicit deny. Switching to Bool does not help console users, whose sessions carry the key with the value false. Moving the deny into a permissions boundary keeps it a deny.
 
 **How to reason it out**
 
-1. Keep the deny-all-when-MFA-absent statement with BoolIfExists.
-2. Add a NotAction listing the self-service MFA-enrollment actions plus iam:GetUser and iam:ListMFADevices.
-3. Attach a companion allow granting those enrollment actions so the user can actually call them.
-4. Verify a fresh user can enroll a device and then perform normal actions once MFA is present.
+1. Recognize that the enrollment calls are blocked by an explicit deny.
+2. Recall that an explicit deny beats every allow, so adding an Allow cannot help.
+3. Exclude the enrollment actions from the deny itself with NotAction.
+4. Keep BoolIfExists so long-term access-key requests stay denied.
 
-> **Exam tip:** Pair the MFA deny with a NotAction exempting the MFA-enrollment actions — otherwise the policy locks new users out of the very device they need to add.
+> **Exam tip:** To let users bootstrap MFA, carve the enrollment actions out of the deny with NotAction; never try to override a deny with an allow.
 
 </details>
 
@@ -488,35 +488,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Identity and Access Management*
 
-**A security engineer is documenting how AWS evaluates a request that touches an account in an AWS Organization, with an identity policy, a resource policy, an SCP, a permissions boundary, and a session policy all in play. Which statement correctly describes the evaluation logic?** Choose one.
+**A security engineer is documenting how AWS authorizes a request from a role in a member account when an identity policy, a same-account bucket policy, an SCP, a permissions boundary and a session policy all apply to it. Which statement about the evaluation is accurate?** Choose one.
 
-- **a.** Permissions boundaries and SCPs can grant permissions that the identity policy lacks, as long as no deny is present.
-- **b.** The most specific policy wins: whichever policy names the exact resource ARN overrides the others regardless of Effect.
-- **c.** Identity-based policies are evaluated first, and if they allow the action, no other policy type can deny it.
-- **d.** AWS first checks all policies for an explicit deny (which ends evaluation), then the request must be permitted by the SCPs/RCPs, be granted by a resource-based or identity-based policy, and also fall within the permissions boundary and session policy; anything not explicitly allowed is implicitly denied.
+- **a.** A bucket policy Allow naming the role ends the evaluation early, even when the SCPs on the account's OU path do not allow it.
+- **b.** A permissions boundary Allow supplies the grant in evaluation when neither the identity policy nor the bucket policy names the action.
+- **c.** An identity policy Allow is final once matched, so a Deny statement in the bucket policy cannot block the role's session request.
+- **d.** An explicit Deny in any of the five policies ends evaluation, and an Allow in a ceiling such as the SCP grants nothing alone.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: d**
 
-- **a** ❌ Boundaries and SCPs never grant anything — they are ceilings that can only filter. Only identity-based and resource-based policies grant.
-- **b** ❌ IAM has no most-specific-wins rule; an explicit deny in any policy overrides all allows regardless of how specific another policy is.
-- **c** ❌ An explicit deny in an SCP, resource policy, boundary, or session policy still overrides an identity-policy allow; identity policies are not evaluated in privileged isolation.
-- **d** ✅ This captures the chain accurately: explicit deny anywhere wins, organization ceilings and the boundary/session policy are filters the request must survive, at least one granting policy must allow it, and the default is implicit deny.
+- **a** ❌ SCPs limit every principal in a member account, whichever policy grants the action. If no SCP on the path allows it, the request is denied despite the bucket policy.
+- **b** ❌ A boundary sets the maximum an identity can have and never grants by itself. With no Allow in the identity or bucket policy, the request is implicitly denied.
+- **c** ❌ Evaluation does not stop at an identity-policy Allow. An explicit Deny in the bucket policy, or in any other applicable policy, overrides it.
+- **d** ✅ Both halves are true: an explicit Deny anywhere wins, and SCPs, permissions boundaries and session policies are filters that set a maximum. Only identity- and resource-based policies grant.
 
-**The concept.** IAM evaluation: explicit deny first (ends evaluation), then the request must pass the SCP/RCP ceilings, be granted by an identity- or resource-based policy, and fall within any permissions boundary and session policy, with implicit deny as the default.
+**The concept.** AWS evaluates every applicable policy: an explicit Deny ends evaluation; the request must be allowed by every SCP/RCP on the path, granted by an identity- or resource-based policy, and fall within any permissions boundary and session policy. Anything not allowed is implicitly denied.
 
-**Why this is correct.** Option d states the full chain and the grant-versus-filter distinction correctly. There is no most-specific-wins rule (b). Identity-policy allows are not immune to denies elsewhere (c). Boundaries and SCPs cannot grant (d).
+**Why this is correct.** The accurate statement combines the two rules that most often trip people up. A Deny in any policy type ends evaluation, and the ceiling types (SCP, RCP, permissions boundary, session policy) only filter: an Allow in them is necessary when they apply but never sufficient. A bucket policy grant does not bypass SCPs in a member account; an identity-policy Allow does not shield a request from a Deny elsewhere; and a boundary cannot stand in for a missing grant.
 
 **How to reason it out**
 
-1. Check every applicable policy for an explicit deny — any match ends evaluation.
-2. Verify SCPs/RCPs on the OU path allow the action.
-3. Confirm at least one of the identity-based or resource-based policies grants it.
-4. Confirm the action falls within any permissions boundary and session policy.
+1. Look for an explicit Deny in every applicable policy; one match ends evaluation.
+2. Check that the SCPs (and RCPs for the resource) on the path allow the action.
+3. Confirm that an identity- or resource-based policy actually grants it.
+4. Confirm the action also falls within the permissions boundary and the session policy.
 
-> **Exam tip:** Explicit deny beats everything; SCPs, RCPs, boundaries, and session policies are ceilings that only filter; only identity- and resource-based policies grant.
+> **Exam tip:** Deny anywhere wins; SCPs, RCPs, boundaries and session policies only filter; only identity and resource policies grant.
 
 </details>
 
@@ -531,9 +531,9 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 **A large enterprise runs more than 200 accounts in AWS Organizations. The security team is spending significant effort tracking a separate root user password and MFA device for every member account, and worries these credentials are an unmanaged attack surface. They still need a way to perform the rare root-only tasks. Which approach best addresses this?** Choose one.
 
 - **a.** Store each member account's root credentials in AWS Secrets Manager and rotate them automatically on a schedule.
-- **b.** Configure IAM Identity Center permission sets to replace each member account's root user with a federated administrator.
+- **b.** Attach an SCP that denies all actions to the root user in every member account, eliminating the need to manage root credentials.
 - **c.** Enable centralized root access management in AWS Organizations to remove root user credentials from member accounts, and perform the remaining root-only tasks through short-lived, task-scoped privileged root sessions from the management or a delegated administrator account.
-- **d.** Attach an SCP that denies all actions to the root user in every member account, eliminating the need to manage root credentials.
+- **d.** Configure IAM Identity Center permission sets to replace each member account's root user with a federated administrator.
 
 <details>
 <summary>Show answer and explanation</summary>
@@ -541,13 +541,13 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 **Answer: c**
 
 - **a** ❌ Rotating and vaulting root credentials still leaves them existing and reachable; it manages the surface rather than removing it, which is exactly the pain the team wants to eliminate.
-- **b** ❌ Permission sets provision IAM roles for workforce access; they neither remove the root user nor perform root-only tasks, which no IAM role can do. Root and Identity Center solve different problems.
+- **b** ❌ An SCP that denies everything to root would block even the legitimate root-only tasks (like recovering from a resource policy lockout) and does not remove or centralize the credentials, which still exist and must be secured.
 - **c** ✅ Centralized root access management deletes long-term root credentials from member accounts entirely — a credential that does not exist cannot be phished — while still allowing the handful of genuine root-only tasks via short-lived privileged sessions initiated centrally.
-- **d** ❌ An SCP that denies everything to root would block even the legitimate root-only tasks (like recovering from a resource policy lockout) and does not remove or centralize the credentials, which still exist and must be secured.
+- **d** ❌ Permission sets provision IAM roles for workforce access; they neither remove the root user nor perform root-only tasks, which no IAM role can do. Root and Identity Center solve different problems.
 
 **The concept.** Centralized root access management is an AWS Organizations feature that removes root credentials from member accounts and lets an authorized central account perform residual root-only tasks via short-lived privileged sessions.
 
-**Why this is correct.** Removing member-account root credentials shrinks the attack surface to nothing for those accounts while preserving a path to the rare root-only operations. A deny-all SCP (b) would also block the legitimate root tasks and leaves the credentials in place. Identity Center (c) cannot perform root-only actions. Vaulting and rotating (d) still leaves live root credentials to defend.
+**Why this is correct.** Removing member-account root credentials shrinks the attack surface to nothing for those accounts while preserving a path to the rare root-only operations. A deny-all SCP (a) would also block the legitimate root tasks and leaves the credentials in place. Identity Center (b) cannot perform root-only actions. Vaulting and rotating (d) still leaves live root credentials to defend.
 
 **How to reason it out**
 
@@ -568,26 +568,66 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Data Protection*
 
-**A public website served through an Application Load Balancer used a certificate that AWS Certificate Manager (ACM) issued with DNS validation. Renewal has worked automatically for two years. After the team migrated the domain to a new hosted zone, the certificate expired and users now see trust errors. What is the root cause?** Choose one.
+**Auditors require that no object in an S3 bucket can be read or written over plain HTTP, regardless of what identity-based policies grant the caller. A security engineer will add one statement to the bucket policy with Principal "*", Action "s3:*", and the bucket and object ARNs as resources. Which Effect and Condition meet the requirement?** Choose one.
 
-- **a.** ACM certificates have a hard two-year maximum lifetime and must be manually re-requested once that period elapses.
-- **b.** Moving the domain to a new hosted zone changed the certificate to email validation, which requires an approver to click a link at each renewal.
-- **c.** The ALB stopped presenting the certificate because moving the zone detached it from the listener, so the browser fell back to an expired cached copy.
-- **d.** The DNS validation CNAME record was not carried over to the new hosted zone, so ACM could no longer re-validate the domain and managed renewal silently failed.
+- **a.** "Effect": "Allow" with "Condition": {"Bool": {"aws:SecureTransport": "true"}}
+- **b.** "Effect": "Allow" with "Condition": {"NumericGreaterThanEquals": {"s3:TlsVersion": "1.2"}}
+- **c.** "Effect": "Deny" with "Condition": {"NumericLessThan": {"s3:TlsVersion": "1.2"}}
+- **d.** "Effect": "Deny" with "Condition": {"Bool": {"aws:SecureTransport": "false"}}
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: d**
 
+- **a** ❌ An Allow only adds permission. Callers whose identity policies already allow S3 actions can still use HTTP, because nothing denies them. Enforcement that overrides other policies needs an explicit Deny.
+- **b** ❌ An Allow only adds permission for TLS 1.2+ requests. It denies nothing, so a caller whose identity policy already allows S3 actions can still read and write over plain HTTP.
+- **c** ❌ Plain HTTP requests carry no TLS version, so the s3:TlsVersion key is absent from the request context. A condition operator without IfExists does not match a missing key, so the deny never applies to HTTP and plaintext access stays open. This statement is a useful addition for raising the minimum version, not a replacement for the transport check.
+- **d** ✅ aws:SecureTransport is false for a request sent over HTTP, so this statement denies every plaintext request. An explicit deny overrides any allow in identity or bucket policies, which meets "regardless of what identity-based policies grant".
+
+**The concept.** S3 enforces encrypted transport through a bucket policy that explicitly denies requests where aws:SecureTransport is false. An explicit deny overrides every allow, so the control holds whatever the caller's IAM permissions are.
+
+**Why this is correct.** For an HTTP request, aws:SecureTransport evaluates to false, so a Deny conditioned on that value blocks all plaintext access and wins over any allow. Both Allow statements fail for the same reason: allows elsewhere still grant HTTP access, and an Allow cannot take that away. The s3:TlsVersion deny is the subtle trap: the key exists only for TLS requests, so on an HTTP request it is missing, the NumericLessThan condition does not match, and the deny is skipped. Use s3:TlsVersion in addition to the SecureTransport deny when a minimum version is also required.
+
+**How to reason it out**
+
+1. The requirement must hold regardless of other policies, so the statement must be an explicit Deny.
+2. For HTTP requests, aws:SecureTransport is false, so the Deny must match the value "false".
+3. Check what each condition key looks like on a plaintext request: s3:TlsVersion is absent, so a condition on it alone does not match.
+4. Choose the Deny on aws:SecureTransport false; add a version deny only as a second statement.
+
+> **Exam tip:** Enforce TLS on S3 with Deny + aws:SecureTransport false; s3:TlsVersion only raises the version for requests that already use TLS.
+
+</details>
+
+📖 Learn this topic: [Data in Transit on AWS: TLS, ACM, and End-to-End Encryption Design](https://www.savemycert.com/revision/aws-security-specialty/aws-data-in-transit-tls-acm/?utm_source=github&utm_medium=readme&utm_campaign=scs-c03-study-guide)
+
+---
+
+## Question 16
+
+*Data Protection*
+
+**A public website served through an Application Load Balancer used a certificate that AWS Certificate Manager (ACM) issued with DNS validation. Renewal has worked automatically for two years. After the team migrated the domain to a new hosted zone, the certificate expired and users now see trust errors. What is the root cause?** Choose one.
+
+- **a.** ACM certificates have a hard two-year maximum lifetime and must be manually re-requested once that period elapses.
+- **b.** The DNS validation CNAME record was not carried over to the new hosted zone, so ACM could no longer re-validate the domain and managed renewal silently failed.
+- **c.** The ALB stopped presenting the certificate because moving the zone detached it from the listener, so the browser fell back to an expired cached copy.
+- **d.** Moving the domain to a new hosted zone changed the certificate to email validation, which requires an approver to click a link at each renewal.
+
+<details>
+<summary>Show answer and explanation</summary>
+
+**Answer: b**
+
 - **a** ❌ There is no two-year cap that forces manual re-request. ACM renews public certificates automatically as long as they remain in use and can still be validated, so the coincidental two-year mark is a distractor, not the cause.
-- **b** ❌ Changing a hosted zone does not convert a DNS-validated certificate to email validation. The validation method is fixed when the certificate is requested; the failure is the absent CNAME, not a method switch.
+- **b** ✅ ACM managed renewal re-checks the validation CNAME on every renewal. If the record is missing after a zone migration, ACM cannot re-validate ownership and renewal fails without any manual action to alert the team. Restoring the identical CNAME lets managed renewal proceed.
 - **c** ❌ A hosted-zone migration does not detach a certificate from an ALB listener, and browsers do not serve an expired certificate from cache. The observable expiry points squarely at a failed renewal caused by the missing validation record.
-- **d** ✅ ACM managed renewal re-checks the validation CNAME on every renewal. If the record is missing after a zone migration, ACM cannot re-validate ownership and renewal fails without any manual action to alert the team. Restoring the identical CNAME lets managed renewal proceed.
+- **d** ❌ Changing a hosted zone does not convert a DNS-validated certificate to email validation. The validation method is fixed when the certificate is requested; the failure is the absent CNAME, not a method switch.
 
 **The concept.** ACM managed renewal for DNS-validated public certificates depends on the validation CNAME remaining published; deleting or failing to migrate it breaks automatic renewal.
 
-**Why this is correct.** Managed renewal re-validates domain ownership by re-reading the CNAME ACM created. A zone migration that omits the record removes ACM's ability to validate, so the certificate expires with no manual event to flag it — the classic silent outage. Option a invents a lifetime cap. Option b wrongly claims the validation method changed. Option c misdescribes both ALB behaviour and browser caching.
+**Why this is correct.** Managed renewal re-validates domain ownership by re-reading the CNAME ACM created. A zone migration that omits the record removes ACM's ability to validate, so the certificate expires with no manual event to flag it — the classic silent outage. Option a invents a lifetime cap. Option d wrongly claims the validation method changed. Option c misdescribes both ALB behaviour and browser caching.
 
 **How to reason it out**
 
@@ -604,79 +644,39 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 ---
 
-## Question 16
-
-*Data Protection*
-
-**A company imported a third-party TLS certificate into ACM and attached it to a CloudFront distribution. Eleven months later the certificate expired and the distribution began returning TLS errors, even though other ACM-issued certificates in the account renewed on their own. Which statement explains the outage and the correct remediation?** Choose one.
-
-- **a.** The certificate expired because CloudFront caps imported certificate validity at one year; request an ACM-issued certificate instead to lift the cap.
-- **b.** ACM never renews imported certificates; the team must obtain a new certificate from the third party and import it again before the current one expires.
-- **c.** CloudFront requires imported certificates to live in the same Region as the distribution's origin, and the Region mismatch caused the expiry.
-- **d.** Imported certificates renew automatically only if DNS validation is added afterward; the fix is to attach a validation CNAME to the imported certificate.
-
-<details>
-<summary>Show answer and explanation</summary>
-
-**Answer: b**
-
-- **a** ❌ CloudFront does not impose a one-year cap on imported certificates; validity comes from the issuing CA. Switching to an ACM-issued public certificate is good advice, but the stated cap is fabricated.
-- **b** ✅ Managed renewal applies only to certificates ACM itself issues. Imported certificates are the customer's responsibility, so ACM takes no renewal action — you must import a replacement yourself and monitor expiry.
-- **c** ❌ CloudFront requires certificates in us-east-1, but a Region placement issue would block association, not cause a mid-life expiry. The cause is the absence of managed renewal for imported certificates.
-- **d** ❌ Imported certificates are not validated or renewed by ACM at all, and you cannot bolt DNS-managed renewal onto them. The remediation is re-importing a fresh certificate, not adding a CNAME.
-
-**The concept.** ACM performs managed renewal only for certificates it issues. Imported certificates never auto-renew and must be replaced manually before expiry.
-
-**Why this is correct.** Because ACM does not control the private key provenance or CA of an imported certificate, it cannot renew it — expiry is inevitable unless you re-import. Option d invents a way to add managed renewal to an import. Option c confuses an association-time Region rule with a renewal failure. Option a fabricates a CloudFront validity cap.
-
-**How to reason it out**
-
-1. Recognize the certificate was imported, not ACM-issued.
-2. Understand that ACM excludes imported certificates from managed renewal.
-3. Obtain a fresh certificate from the third-party CA and import it before expiry.
-4. Track expiry with the DaysToExpiry metric or the acm-certificate-expiration-check Config rule, or migrate to an ACM-issued public certificate for automatic renewal.
-
-> **Exam tip:** Imported ACM certificates never auto-renew — you own their replacement and monitoring; migrating to an ACM-issued certificate restores managed renewal.
-
-</details>
-
-📖 Learn this topic: [Data in Transit on AWS: TLS, ACM, and End-to-End Encryption Design](https://www.savemycert.com/revision/aws-security-specialty/aws-data-in-transit-tls-acm/?utm_source=github&utm_medium=readme&utm_campaign=scs-c03-study-guide)
-
----
-
 ## Question 17
 
 *Data Protection*
 
-**A security team must encrypt an S3 bucket with a key whose policy they can edit, whose rotation they control, and that they can revoke to instantly cut off access to the data. Which KMS key type meets all three requirements?** Choose one.
+**A security team is choosing the KMS key for a new S3 bucket that holds payroll exports. They need to edit who may use the key, set a 180-day rotation period, and cut off S3's access to the data by disabling the key during an incident. They do not want to store or back up key material themselves. Which key meets these requirements?** Choose one.
 
-- **a.** A customer managed key, which is the only key type with an editable key policy, controllable rotation, and the ability to revoke access by disabling the key.
-- **b.** An AWS managed key with a custom key policy attached to override its defaults.
-- **c.** An AWS managed key such as aws/s3, because it is visible in your account and logs to CloudTrail.
-- **d.** An AWS owned key, since it is free and requires no key management overhead.
+- **a.** A customer managed key whose key material is generated by AWS KMS
+- **b.** The AWS managed key aws/s3, with S3 Bucket Keys enabled on the bucket
+- **c.** An AWS owned key, which is what SSE-S3 default encryption uses
+- **d.** A customer managed key created with key material imported from on premises
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: a**
 
-- **a** ✅ Only customer managed keys let you edit the key policy, opt into and control rotation, create grants, and disable or schedule deletion to revoke access. All three stated requirements are exclusive to customer managed keys.
-- **b** ❌ AWS managed key policies are not editable — you cannot attach a custom key policy to override them. Editable policy is a property only of customer managed keys.
-- **c** ❌ AWS managed keys are visible and log to CloudTrail, but you cannot edit their key policy or control their rotation, and you cannot disable them to revoke access. They fail all three control requirements.
-- **d** ❌ AWS owned keys live in AWS-internal accounts; you cannot see, audit, edit, rotate, or revoke them. They provide the least control of any key type.
+- **a** ✅ A customer managed key has an editable key policy, supports automatic rotation with a custom period (90-2,560 days) and can be disabled to stop S3 from decrypting. KMS-generated material is stored and kept durable by AWS, so the team holds no key material.
+- **b** ❌ You can view the aws/s3 key and its use is logged, but you cannot edit its key policy, change its yearly rotation, or disable it. Bucket Keys only reduce KMS request volume.
+- **c** ❌ AWS owned keys sit in AWS accounts. You cannot see, edit, rotate on your own schedule, or disable them, so none of the three control requirements can be met.
+- **d** ❌ Imported key material gives the policy and disable controls, but it cannot use automatic rotation with a period (it rotates on demand after you import new material), and the team must keep a durable copy of the material, which they do not want.
 
-**The concept.** Customer managed keys are the only KMS keys with editable policies, controllable rotation, grants, deletion, and cross-account use; AWS managed and AWS owned keys lack these controls.
+**The concept.** Only customer managed keys give an editable key policy, a rotation schedule you set, and the ability to disable the key. Where the key material comes from decides who keeps it durable: KMS-generated material is AWS's job, imported material is yours.
 
-**Why this is correct.** The requirements for policy editing, rotation control, and revocation by disabling are all exclusive to customer managed keys. AWS managed keys (b, d) have fixed policies and rotation and cannot be disabled by you; AWS owned keys (c) are invisible and uncontrollable.
+**Why this is correct.** Three of the requirements (edit the policy, set the rotation period, disable the key) rule out AWS managed and AWS owned keys. The remaining choice is the key material origin. Imported material breaks two requirements: automatic rotation with a custom period is not available for it, and the customer must keep a copy of the material to re-import if it expires or is deleted. KMS-generated material in a customer managed key meets every requirement.
 
 **How to reason it out**
 
-1. List the requirements: editable policy, controllable rotation, revocable access.
-2. Eliminate AWS owned keys — no visibility or control.
-3. Eliminate AWS managed keys — fixed policy and rotation, not disableable by you.
-4. Choose a customer managed key and configure its policy, rotation, and lifecycle.
+1. List the controls the team needs: policy edits, a custom rotation period, the ability to disable.
+2. Remove AWS owned and AWS managed keys, which offer none of these controls.
+3. Compare KMS-generated and imported material against the custody and rotation constraints.
+4. Choose a customer managed key with KMS-generated material.
 
-> **Exam tip:** Editable policy, controllable rotation, and revocable access mean a customer managed key — AWS managed and AWS owned keys give you none of those.
+> **Exam tip:** Editable policy + your rotation schedule + disable = customer managed key; add "no key material to look after" and it must be KMS-generated, not imported.
 
 </details>
 
@@ -688,35 +688,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Data Protection*
 
-**A team stores an Amazon RDS for PostgreSQL database password in AWS Systems Manager Parameter Store as a SecureString. A new security requirement mandates that the database password rotate automatically every 30 days with no custom code to maintain. Which change meets the requirement with the least operational effort?** Choose one.
+**A team stores an Amazon RDS for PostgreSQL database password in Parameter Store as a SecureString. A new requirement says the password must change automatically every 30 days, and the team does not want to write or maintain rotation code. Which change meets the requirement with the least operational effort?** Choose one.
 
-- **a.** Keep the value in Parameter Store SecureString and attach a parameter policy with an expiration action so the value rotates when it expires.
-- **b.** Enable automatic KMS key rotation on the customer managed key that encrypts the SecureString so the credential is refreshed yearly.
-- **c.** Keep the value in Parameter Store SecureString and schedule an EventBridge rule that invokes a custom Lambda you write to change the password.
-- **d.** Move the credential to AWS Secrets Manager and enable rotation with the managed RDS rotation function on a 30-day schedule.
+- **a.** Keep the password in Parameter Store and attach an advanced-tier parameter policy with a 30-day Expiration action.
+- **b.** Move the password into Secrets Manager and have an EventBridge rule run a custom Lambda that calls PutSecretValue on a 30-day schedule.
+- **c.** Move the password into Secrets Manager under a customer managed key and rotate that KMS key on demand on a 30-day schedule.
+- **d.** Move the password into Secrets Manager and turn on 30-day rotation using the AWS-provided RDS rotation template.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: d**
 
-- **a** ❌ Parameter Store has no native rotation. Advanced-tier parameter policies can send expiration notifications, but expiration deletes the parameter or alerts you — it never generates and applies a new database password.
-- **b** ❌ KMS key rotation rotates the encryption key material, not the plaintext database password. The stored credential value is unchanged and the database still accepts the same password.
-- **c** ❌ This works but requires you to build and maintain the rotation Lambda and its four-step logic yourself — the opposite of least effort when Secrets Manager already ships a managed RDS rotator.
-- **d** ✅ Secrets Manager provides built-in rotation, and for Amazon RDS it supplies a managed rotation Lambda you configure rather than write. A rotation schedule of 30 days satisfies the mandate with no custom code.
+- **a** ❌ Parameter policies (advanced tier) can expire a parameter or send notifications before and after expiry, but they never generate a new password or apply it to the database.
+- **b** ❌ The secret would change on schedule, but the team must write and maintain the Lambda that generates the password, applies it to the database and stores it - exactly the code the requirement rules out.
+- **c** ❌ Rotating the KMS key changes the key material that encrypts the secret. The stored value, and the password the database accepts, stay the same.
+- **d** ✅ Secrets Manager has built-in rotation. For RDS it deploys a rotation function from an AWS-provided template that you configure rather than write, so a 30-day schedule meets the mandate without custom code.
 
-**The concept.** Automatic credential rotation is a Secrets Manager capability. Parameter Store SecureString encrypts values but has no rotation engine; for RDS, Secrets Manager even supplies the rotation function.
+**The concept.** Parameter Store SecureString encrypts a value but has no rotation engine. Secrets Manager rotates secrets on a schedule, and for Amazon RDS it supplies the rotation logic as an AWS-provided template (or, for an RDS-managed master user password, rotates it with no function in your account at all).
 
-**Why this is correct.** Migrating to Secrets Manager and turning on the managed RDS rotator meets the 30-day automatic-rotation mandate with configuration only. Option a confuses parameter expiration policies with rotation — they notify or delete, never re-credential. Option c satisfies the outcome but forces you to write and own the rotation code, more effort than the managed rotator. Option b rotates KMS key material, which has nothing to do with the database password value.
+**Why this is correct.** The deciding constraint is automatic rotation without writing code. Secrets Manager rotates a credential natively, and for RDS the rotation function comes from an AWS template you configure rather than write. The parameter-policy option confuses expiration notices with rotation. Moving to Secrets Manager but scheduling your own Lambda achieves rotation while making the team own the code. Rotating the KMS key re-keys the encryption, not the password.
 
 **How to reason it out**
 
-1. Identify that the requirement is automatic rotation of a credential, which Parameter Store cannot do natively.
-2. Recognize Secrets Manager as the service with built-in rotation.
-3. Because the target is Amazon RDS, select the AWS-supplied managed rotation function instead of a custom Lambda.
-4. Set the rotation schedule to 30 days on the secret.
+1. Separate "rotate the credential" from "rotate the key that encrypts it" - the requirement is about the password.
+2. Recall that Parameter Store has no native rotation; its parameter policies only expire or notify.
+3. Choose Secrets Manager, whose rotation for RDS uses an AWS-provided template instead of custom code.
+4. Set the rotation schedule on the secret to 30 days.
 
-> **Exam tip:** If a requirement says a credential must rotate automatically, the answer is Secrets Manager — Parameter Store SecureString has no rotation, and for RDS/Redshift/DocumentDB the rotation function is managed for you.
+> **Exam tip:** A credential that must rotate automatically belongs in Secrets Manager; Parameter Store only stores and encrypts it.
 
 </details>
 
@@ -728,35 +728,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Security Foundations and Governance*
 
-**A security architect is designing a new multi-account environment and must choose the primary mechanism to contain the blast radius of a compromised workload. Which statement best captures why AWS treats placing workloads in separate AWS accounts as a security control?** Choose one.
+**A company runs development and production in one AWS account, separated by VPCs. An attacker used a developer's leaked access keys to read production data. The security architect must contain a future compromise of the development environment, even if a developer later grants themselves broad IAM permissions inside that environment. Which design meets this requirement?** Choose one.
 
-- **a.** Cross-account access is denied by default, so a compromise inside one account cannot reach resources in another account unless both sides explicitly grant access; the account boundary keeps working even when controls inside the account are misconfigured.
-- **b.** Placing all workloads in one large account with separate VPCs provides the same isolation as separate accounts while simplifying billing.
-- **c.** Separate accounts are only an organizational convenience for billing and service quotas and provide no security isolation beyond VPC boundaries.
-- **d.** An IAM policy attached at the account level automatically applies to every other account in the organization, giving one place to define isolation.
+- **a.** Move development and production into separate accounts in different OUs, with SCP guardrails on each OU.
+- **b.** Keep one account, split development and production into separate VPCs, and add permissions boundaries to development roles.
+- **c.** Move to separate accounts, but have both accounts trust one shared administrator role in the development account.
+- **d.** Keep one account and scope development roles to development resources with ABAC conditions on environment tags.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: a**
 
-- **a** ✅ The account is the strongest isolation boundary AWS offers because the default is deny across accounts. That property survives internal misconfiguration, which is exactly why account separation is a blast-radius control, not just an organizational convenience.
-- **b** ❌ VPC boundaries operate inside an account and can be bridged by misconfigured IAM or resource policies. A single large account shares one blast radius; separate accounts do not, so VPC separation is not equivalent to account separation.
-- **c** ❌ This understates the account boundary. Beyond clean billing and quotas, the default cross-account deny is a genuine security isolation the exam expects you to reason about before finer-grained controls.
-- **d** ❌ IAM policies operate inside a single account and do not span accounts. Organization-wide guardrails come from SCPs and RCPs attached to OUs, not from an account-level IAM policy that magically applies everywhere.
+- **a** ✅ Account boundaries hold even when IAM inside the development account is loosened: production resources stay unreachable unless the production side explicitly grants cross-account access, and OU-level SCPs cap what the development account can do.
+- **b** ❌ Both controls live inside the shared account. A developer who can administer IAM there can remove or widen the boundary, and VPCs do not separate IAM-authorized API access to production data.
+- **c** ❌ The separate accounts are undone by the shared trust: a compromise of the development account can assume the role that production trusts, which recreates the single blast radius.
+- **d** ❌ Tag-based conditions are written into IAM policies in the same account, so the self-granted broad permissions the stem anticipates would bypass them.
 
-**The concept.** The AWS account is the strongest isolation boundary because cross-account access is denied by default and cannot be undone by misconfiguration inside an account.
+**The concept.** An AWS account is the strongest isolation boundary AWS offers: access across accounts needs an explicit grant on the side that owns the resource, and organization policies attach per account and OU.
 
-**Why this is correct.** Option a states the core property: no principal in one account can touch another account unless both sides explicitly agree, so account separation contains blast radius even when internal controls fail. Option d is wrong because IAM policies never span accounts. Option b is wrong because VPCs are an in-account boundary that shares one account's blast radius. Option c dismisses a real security property as mere convenience.
+**Why this is correct.** The requirement is to contain a compromise even when IAM inside the development environment is changed. Separate accounts do that, because production data in another account is reachable only through explicit cross-account grants that production controls, and SCPs on the OUs cap what the development account can do. VPC separation, permissions boundaries and ABAC are in-account controls that an IAM administrator in the same account can alter. A shared administrator role trusted by both accounts rebuilds the bridge the account split was meant to remove.
 
 **How to reason it out**
 
-1. Recognize that the requirement is blast-radius containment for a compromised workload.
-2. Recall that cross-account access is default-deny and requires explicit two-sided agreement.
-3. Conclude that the account boundary keeps isolating even when in-account IAM or VPC controls are misconfigured.
-4. Choose account separation as the primary control, then layer finer-grained controls inside each account.
+1. Find the threat: someone inside the development environment who can change IAM there.
+2. Discard controls that live inside the same account, because that person can change them.
+3. Prefer an account boundary, where the production side must explicitly grant access.
+4. Check that no shared trust relationship reconnects the two accounts.
 
-> **Exam tip:** When a scenario asks how to contain the impact of a compromise, the specialty-level answer starts with account separation because cross-account access is denied by default.
+> **Exam tip:** Isolate environments with separate accounts; in-account controls fail when the account itself is compromised.
 
 </details>
 
@@ -768,35 +768,35 @@ For many more, with the same explanation on every option, use the [SCS-C03 pract
 
 *Security Foundations and Governance*
 
-**Why does AWS treat using infrastructure as code (IaC) with CloudFormation as a security practice rather than merely automation?** Choose one.
+**A security team finds that the baseline security groups and IAM roles in 40 member accounts were set up by hand and no longer match. Leadership now requires that every change to this baseline is peer reviewed, attributable to an author, and revertible to the last approved version. Which approach meets these requirements?** Choose one.
 
-- **a.** IaC eliminates the need for IAM permissions because CloudFormation bypasses IAM during deployment.
-- **b.** CloudFormation encrypts all resources it creates by default, removing the need for KMS keys.
-- **c.** Templates are automatically scanned and remediated by GuardDuty before deployment.
-- **d.** Templates become versioned, peer-reviewed security artifacts with a full change history, so security controls are defined and reviewed in code rather than configured inconsistently by hand in the console.
+- **a.** Deploy an AWS Config conformance pack that reports security groups and roles differing from the baseline.
+- **b.** Keep the baseline templates in a versioned S3 bucket, and deploy each new object version with StackSets.
+- **c.** Use Firewall Manager security group policies to audit the groups and remediate groups that drift from a reference group.
+- **d.** Keep the baseline templates in a Git repository, merge changes by pull request, and deploy them with StackSets.
 
 <details>
 <summary>Show answer and explanation</summary>
 
 **Answer: d**
 
-- **a** ❌ CloudFormation still acts under IAM permissions (the caller's or a service role's). It never bypasses IAM; that would be a serious security hole.
-- **b** ❌ CloudFormation does not silently encrypt everything by default, and it does not remove the need for KMS. This misstates what IaC provides.
-- **c** ❌ GuardDuty is a threat-detection service and does not scan or remediate templates. Pre-deployment scanning is done by tools like cfn-lint and CloudFormation Guard.
-- **d** ✅ IaC makes consistency a security property: the template is where security is defined, reviewed, and versioned, giving pull-request review, change history, and rollback to a known-good configuration.
+- **a** ❌ A conformance pack evaluates and reports resources after they exist. It detects differences but gives no review step before a change and no approved version to revert to.
+- **b** ❌ S3 Versioning keeps earlier template versions so a revert is possible, but nothing reviews a change before it is uploaded and the object version does not record who wrote it.
+- **c** ❌ Firewall Manager can enforce security groups, but it does not manage IAM roles, and its policies do not provide a peer-reviewed, versioned change history for the baseline.
+- **d** ✅ The repository gives peer review (pull requests), authorship and history (commits), and a known-good version to roll back to; StackSets push the same reviewed template to every account.
 
-**The concept.** IaC turns infrastructure into versioned, reviewable security artifacts, making consistency and review a security property rather than a manual chore.
+**The concept.** Infrastructure as code turns the security baseline into a versioned artifact: the template, not the console, is where controls are defined, reviewed and rolled back.
 
-**Why this is correct.** Option d captures the security value: review, versioning, history, and rollback. Option b invents automatic encryption. Option a falsely claims IAM is bypassed. Option c assigns template scanning to GuardDuty, which does no such thing.
+**Why this is correct.** The requirement has three parts: review before change, attribution, and revert to an approved version. Only a source-controlled template workflow supplies all three, and deploying it with StackSets keeps all 40 accounts identical. A versioned S3 bucket gives revert but no review step and no record of the author of each change. A Config conformance pack is detective — it reports drift after the fact. Firewall Manager security group policies cover security groups only, not IAM roles, and do not version the baseline.
 
 **How to reason it out**
 
-1. Recognize that inconsistent, hand-built infrastructure is a security risk.
-2. Move resource definitions into version-controlled CloudFormation templates.
-3. Apply pull-request review, change history, and rollback to those templates.
-4. Treat the template, not the console, as the place security is defined and reviewed.
+1. List the requirements: peer review, authorship, revert to approved version, and coverage of both security groups and roles.
+2. Rule out detective tools that only report differences after deployment.
+3. Rule out storage that keeps versions but has no review step or authorship record.
+4. Choose templates in source control, merged by pull request and deployed with StackSets.
 
-> **Exam tip:** IaC is a security practice because templates are versioned, peer-reviewed artifacts that make security consistent and auditable, with rollback to known-good state.
+> **Exam tip:** Consistency plus change control comes from templates in source control with reviewed merges; detective tools report drift but do not govern change.
 
 </details>
 
